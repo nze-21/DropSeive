@@ -12,7 +12,7 @@ export const SIEVE = {
 } as const
 
 export const SOLANA = {
-  cluster: 'devnet' as const,
+  cluster: 'mainnet' as const,
   /** Wrapped SOL mint, used as the default sweep target. */
   solMint: 'So11111111111111111111111111111111111111112',
   /** USDC mint on Solana. */

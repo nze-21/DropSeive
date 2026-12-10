@@ -1,12 +1,9 @@
 import { SIEVE } from '@/lib/config'
+import { formatCompactUsd } from './format'
 import type { ClassifiedHolding, Holding, SieveResult } from './types'
 
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)
-}
-
-function formatUsd(value: number): string {
-  return `$${value.toFixed(2)}`
 }
 
 /**
@@ -44,7 +41,7 @@ export function classifyHolding(holding: Holding): ClassifiedHolding {
     return {
       ...holding,
       kind: 'real',
-      reason: `Worth ${formatUsd(usdValue)} with ${formatUsd(liquidity)} of pool liquidity.`,
+      reason: `Worth ${formatCompactUsd(usdValue)} with ${formatCompactUsd(liquidity)} of pool liquidity.`,
       rentSol: 0,
     }
   }
@@ -53,7 +50,7 @@ export function classifyHolding(holding: Holding): ClassifiedHolding {
     return {
       ...holding,
       kind: 'spam',
-      reason: `Worth ${formatUsd(usdValue)}, below the ${formatUsd(SIEVE.realMinUsdValue)} floor.`,
+      reason: `Worth ${formatCompactUsd(usdValue)}, below the ${formatCompactUsd(SIEVE.realMinUsdValue)} floor.`,
       rentSol: 0,
     }
   }
@@ -61,7 +58,7 @@ export function classifyHolding(holding: Holding): ClassifiedHolding {
   return {
     ...holding,
     kind: 'spam',
-    reason: `Pool liquidity is ${formatUsd(liquidity)}, below the ${formatUsd(SIEVE.realMinLiquidityUsd)} floor.`,
+    reason: `Pool liquidity is ${formatCompactUsd(liquidity)}, below the ${formatCompactUsd(SIEVE.realMinLiquidityUsd)} floor.`,
     rentSol: 0,
   }
 }

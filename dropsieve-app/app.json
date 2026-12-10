@@ -22,6 +22,7 @@
       "icon": "./assets/expo.icon"
     },
     "name": "DropSieve",
+    "owner": "nze-21s-team",
     "orientation": "portrait",
     "plugins": [
       [

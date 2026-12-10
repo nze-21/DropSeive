@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: dropsieve-proxy
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: COINGECKO_API_KEY
+        sync: false
+      - key: PROXY_API_KEY
+        sync: false

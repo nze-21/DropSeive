@@ -17,6 +17,36 @@ import type { Account, useMobileWallet } from '@wallet-ui/react-native-kit'
 type SignTransactions = ReturnType<typeof useMobileWallet>['signTransactions']
 
 /**
+ * Resolve the SPL token account address to close. CoinGecko live balances do
+ * not always include the Associated Token Account address, so we look up the
+ * owner's zero-balance token account for that mint on-chain when needed.
+ */
+export async function resolveCloseableTokenAccount(args: {
+  client: SolanaClient
+  owner: string
+  mint: string
+  tokenAccount?: string | null
+}): Promise<string> {
+  if (args.tokenAccount && args.tokenAccount.trim().length > 0) {
+    return args.tokenAccount
+  }
+  const res = await args.client.rpc
+    .getTokenAccountsByOwner(address(args.owner), { mint: address(args.mint) }, { encoding: 'jsonParsed' })
+    .send()
+  const accounts = res.value ?? []
+  const empty = accounts.find((entry) => {
+    const info = (entry.account.data as { parsed?: { info?: { tokenAmount?: { uiAmount?: number; amount?: string } } } })
+      ?.parsed?.info
+    return info?.tokenAmount?.amount === '0' || info?.tokenAmount?.uiAmount === 0
+  })
+  const chosen = empty ?? accounts[0]
+  if (!chosen) {
+    throw new Error('No closeable empty token account found on-chain for this mint.')
+  }
+  return String(chosen.pubkey)
+}
+
+/**
  * Close one empty token account and send its rent back to the owner.
  * Built with the SPL Token program's close-account instruction, signed
  * through Mobile Wallet Adapter, then sent to the cluster RPC.
@@ -26,11 +56,19 @@ export async function signAndSendCloseAccount(args: {
   client: SolanaClient
   account: Account
   signTransactions: SignTransactions
-  /** Token account to close. */
-  tokenAccount: string
+  /** Token mint (used to look up the token account if tokenAccount is omitted). */
+  mint: string
+  /** Token account to close, if already known. */
+  tokenAccount?: string | null
 }): Promise<{ signature: string; explorerUrl: string }> {
   const owner = address(args.account.address)
-  const tokenAccount = address(args.tokenAccount)
+  const resolvedAccount = await resolveCloseableTokenAccount({
+    client: args.client,
+    owner: args.account.address,
+    mint: args.mint,
+    tokenAccount: args.tokenAccount,
+  })
+  const tokenAccount = address(resolvedAccount)
   const { value: latestBlockhash } = await args.client.rpc.getLatestBlockhash({ commitment: 'confirmed' }).send()
   const message = pipe(
     createTransactionMessage({ version: 0 }),

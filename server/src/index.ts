@@ -61,6 +61,9 @@ export function createApp() {
     for (const [key, value] of Object.entries(req.query)) {
       if (key !== 'network' && typeof value === 'string') query.set(key, value)
     }
+    if ((kind === 'balances' || kind === 'pnl') && !query.has('networks')) {
+      query.set('networks', network)
+    }
     const url = buildCoinGeckoUrl(path, query)
     const cached = cache.get(url)
     if (cached) {

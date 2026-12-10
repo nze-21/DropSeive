@@ -11,7 +11,11 @@
         "android.permission.SYSTEM_ALERT_WINDOW"
       ],
       "package": "com.dropsieve.app",
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.WAKE_LOCK"
+      ]
     },
     "experiments": {
       "reactCompiler": true,
@@ -55,6 +59,16 @@
     "web": {
       "favicon": "./assets/images/favicon.png",
       "output": "static"
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "c5c43c8f-cc51-480f-b4ec-d63f5592bb9e"
+      }
     }
   }
 }

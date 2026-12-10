@@ -47,6 +47,38 @@ describe('parseBalancesResponse', () => {
     expect(parseBalancesResponse({})).toHaveLength(0)
     expect(parseBalancesResponse(null)).toHaveLength(0)
   })
+  it('parses the live CoinGecko wallet_balance attributes.balances shape', () => {
+    const holdings = parseBalancesResponse({
+      data: {
+        id: '86xCnPeV69n6t3DnyGvkKobf9FdN2H9oiVDdaMpo2MMY',
+        type: 'wallet_balance',
+        attributes: {
+          wallet_address: '86xCnPeV69n6t3DnyGvkKobf9FdN2H9oiVDdaMpo2MMY',
+          balances: [
+            {
+              network: 'solana',
+              address: 'SPCXxcqXj6e5dJDVNovHN8744zkbhM2bYudU45BimGb',
+              token_type: 'spl',
+              name: 'SpaceX - Backpack Securities',
+              symbol: 'SPCX',
+              decimals: 6,
+              balance_raw: '44510305',
+              balance: '44.510305',
+              price_usd: '138.17',
+              value_usd: '6150.05',
+              total_reserve_in_usd: '4002662.0',
+            },
+          ],
+        },
+      },
+    })
+    expect(holdings).toHaveLength(1)
+    expect(holdings[0].mint).toBe('SPCXxcqXj6e5dJDVNovHN8744zkbhM2bYudU45BimGb')
+    expect(holdings[0].balanceRaw).toBe('44510305')
+    expect(holdings[0].balanceUi).toBeCloseTo(44.510305, 6)
+    expect(holdings[0].usdValue).toBeCloseTo(6150.05, 2)
+    expect(holdings[0].liquidityUsd).toBe(4_002_662)
+  })
   it('keeps null liquidity when the field is absent', () => {
     const holdings = parseBalancesResponse({
       data: [

@@ -41,16 +41,27 @@ function tokenId(item: unknown): string | null {
 export function parseBalancesResponse(body: unknown): Holding[] {
   if (!body || typeof body !== 'object') return []
   const data = (body as Record<string, unknown>).data
-  if (!Array.isArray(data)) return []
+  let rows: unknown[]
+  if (Array.isArray(data)) {
+    rows = data
+  } else if (data && typeof data === 'object') {
+    const attrs = attributes(data)
+    rows = Array.isArray(attrs.balances) ? attrs.balances : []
+  } else {
+    return []
+  }
   const holdings: Holding[] = []
-  for (const item of data) {
+  for (const item of rows) {
     const attrs = attributes(item)
     const mint = tokenId(item) ?? asString(attrs.token_address) ?? asString(attrs.address)
     if (!mint) continue
-    const balanceRaw = asString(attrs.balance) ?? '0'
+    const hasBalanceRaw = asString(attrs.balance_raw) !== null
+    const balanceRaw = asString(attrs.balance_raw) ?? asString(attrs.balance) ?? '0'
     const decimals = asNumber(attrs.decimals) ?? 0
     const balanceUi =
-      asNumber(attrs.balance_ui) ?? (decimals > 0 ? Number(balanceRaw) / 10 ** decimals : Number(balanceRaw) || 0)
+      asNumber(attrs.balance_ui) ??
+      (hasBalanceRaw ? asNumber(attrs.balance) : null) ??
+      (decimals > 0 ? Number(balanceRaw) / 10 ** decimals : Number(balanceRaw) || 0)
     holdings.push({
       mint,
       tokenAccount: asString(attrs.token_account) ?? asString(attrs.account),

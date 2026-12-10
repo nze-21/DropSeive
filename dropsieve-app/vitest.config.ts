@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
@@ -6,6 +7,6 @@ export default defineConfig({
     include: ['src/**/*.test.ts'],
   },
   resolve: {
-    alias: [{ find: '@', replacement: '/home/hatch/workspace/dropsieve/dropsieve-app/src' }],
+    alias: [{ find: '@', replacement: path.resolve(__dirname, 'src') }],
   },
 })

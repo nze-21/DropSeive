@@ -9,16 +9,25 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_DROPSIEVE_PROXY_URL": "https://dropsieve-proxy.onrender.com"
       }
     },
     "preview": {
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_DROPSIEVE_PROXY_URL": "https://dropsieve-proxy.onrender.com"
       }
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_DROPSIEVE_PROXY_URL": "https://dropsieve-proxy.onrender.com"
+      }
     }
   }
 }

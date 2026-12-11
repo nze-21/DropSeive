@@ -9,6 +9,12 @@ Built for the Long Tail hackathon, Seeker Mobile Apps track (CoinGecko API x
 Superteam Earn). Submissions close Dec 15, 2026, 23:59 UTC. Results Dec 22,
 2026.
 
+## Screenshots (Android — Live Mainnet Wallet)
+
+| Phantom MWA Connect | Live Mainnet Scan | Scrollable Spam Filter + 24h % |
+| --- | --- | --- |
+| ![MWA Connect](docs/screenshots/mwa-phantom-connect.jpg) | ![Live Scan](docs/screenshots/live-scan-home.jpg) | ![Spam Scroll](docs/screenshots/live-spam-scroll.jpg) |
+
 ## The rule
 
 A holding is real only when both hold:

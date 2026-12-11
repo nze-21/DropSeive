@@ -19,6 +19,7 @@ export const DEMO_HOLDINGS: Holding[] = [
     usdValue: 42.5,
     liquidityUsd: 1_240_000,
     priceUsd: 17,
+    priceChange24hPct: 6.42,
   },
   {
     mint: 'SpamToken11111111111111111111111111111111111',
@@ -31,6 +32,7 @@ export const DEMO_HOLDINGS: Holding[] = [
     usdValue: 0.02,
     liquidityUsd: 12,
     priceUsd: 0.00000002,
+    priceChange24hPct: -18.4,
   },
   {
     mint: 'DrainerBait111111111111111111111111111111111',

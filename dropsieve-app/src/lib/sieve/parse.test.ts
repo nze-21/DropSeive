@@ -66,6 +66,7 @@ describe('parseBalancesResponse', () => {
               balance: '44.510305',
               price_usd: '138.17',
               value_usd: '6150.05',
+              h24_price_change_percentage: '5.7175',
               total_reserve_in_usd: '4002662.0',
             },
           ],
@@ -78,6 +79,7 @@ describe('parseBalancesResponse', () => {
     expect(holdings[0].balanceUi).toBeCloseTo(44.510305, 6)
     expect(holdings[0].usdValue).toBeCloseTo(6150.05, 2)
     expect(holdings[0].liquidityUsd).toBe(4_002_662)
+    expect(holdings[0].priceChange24hPct).toBeCloseTo(5.7175, 4)
   })
   it('keeps null liquidity when the field is absent', () => {
     const holdings = parseBalancesResponse({

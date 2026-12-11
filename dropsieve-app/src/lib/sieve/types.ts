@@ -18,6 +18,8 @@ export interface Holding {
   liquidityUsd: number | null
   /** Price in USD, when CoinGecko returns one. */
   priceUsd: number | null
+  /** 24h price change percentage from CoinGecko. Null when CoinGecko returns none. */
+  priceChange24hPct?: number | null
 }
 
 export interface ClassifiedHolding extends Holding {

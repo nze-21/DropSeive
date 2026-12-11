@@ -74,6 +74,8 @@ export function parseBalancesResponse(body: unknown): Holding[] {
       liquidityUsd:
         asNumber(attrs.total_reserve_in_usd) ?? asNumber(attrs.liquidity_usd) ?? asNumber(attrs.reserve_in_usd) ?? null,
       priceUsd: asNumber(attrs.price_usd) ?? null,
+      priceChange24hPct:
+        asNumber(attrs.h24_price_change_percentage) ?? asNumber(attrs.price_change_percentage_24h) ?? null,
     })
   }
   return holdings

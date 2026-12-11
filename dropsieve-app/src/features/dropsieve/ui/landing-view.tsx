@@ -1,4 +1,5 @@
 import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native'
+import { TOKENS } from './tokens'
 
 const DROPSIEVE_LOGO = require('../../../../assets/images/icon.png')
 
@@ -20,30 +21,38 @@ export function LandingView({
   onEnterDemo: () => void
 }) {
   return (
-    <View style={{ flex: 1, justifyContent: 'space-between', paddingTop: 18, paddingBottom: 16, gap: 28 }}>
-      {/* Editorial Hero — directly on canvas, no card wrapper, no eyebrow pill */}
-      <View style={{ gap: 18 }}>
+    <View style={{ flex: 1, justifyContent: 'space-between', paddingTop: 14, paddingBottom: 16, gap: 24 }}>
+      {/* Light pastel blue/green wallet hero */}
+      <View
+        style={{
+          backgroundColor: TOKENS.surfaceTint,
+          borderRadius: 24,
+          borderWidth: 1,
+          borderColor: TOKENS.borderTint,
+          padding: 22,
+          gap: 16,
+        }}
+      >
         <Image source={DROPSIEVE_LOGO} style={{ width: 52, height: 52, borderRadius: 14 }} />
 
         <Text
           style={{
-            color: '#F4F4F5',
-            fontSize: 34,
+            color: TOKENS.ink,
+            fontSize: 32,
             fontWeight: '700',
-            letterSpacing: -0.9,
-            lineHeight: 40,
+            letterSpacing: -0.8,
+            lineHeight: 38,
           }}
         >
-          Only real airdrops reach you.
+          Only real airdrops reach your wallet.
         </Text>
 
-        <Text style={{ color: '#A1A1AA', fontSize: 15, lineHeight: 22 }}>
-          DropSieve checks tokens arriving in your Solana wallet against CoinGecko value and pool liquidity. Dust stays
-          silent; liquid drops can be swept to SOL, USDC, or SKR.
+        <Text style={{ color: TOKENS.inkSecondary, fontSize: 15, lineHeight: 22 }}>
+          DropSieve checks incoming Solana tokens against CoinGecko price and pool liquidity so dust stays silent and
+          liquid drops are ready to sweep.
         </Text>
 
-        {/* Primary actions */}
-        <View style={{ gap: 10, paddingTop: 6 }}>
+        <View style={{ gap: 10, paddingTop: 4 }}>
           <Pressable
             onPress={onConnectLive}
             disabled={connecting}
@@ -52,14 +61,14 @@ export function LandingView({
               alignItems: 'center',
               justifyContent: 'center',
               gap: 8,
-              backgroundColor: '#F4F4F5',
-              borderRadius: 12,
+              backgroundColor: TOKENS.accent,
+              borderRadius: 14,
               paddingVertical: 15,
-              opacity: connecting ? 0.7 : pressed ? 0.86 : 1,
+              opacity: connecting ? 0.72 : pressed ? 0.88 : 1,
             })}
           >
-            {connecting && <ActivityIndicator size="small" color="#0E0F11" />}
-            <Text style={{ color: '#0E0F11', fontSize: 15, fontWeight: '700' }}>
+            {connecting && <ActivityIndicator size="small" color={TOKENS.accentInk} />}
+            <Text style={{ color: TOKENS.accentInk, fontSize: 15, fontWeight: '700' }}>
               {connecting ? 'Connecting wallet…' : 'Connect wallet'}
             </Text>
           </Pressable>
@@ -69,31 +78,32 @@ export function LandingView({
             style={({ pressed }) => ({
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: '#16181C',
+              backgroundColor: TOKENS.surface,
               borderWidth: 1,
-              borderColor: '#272A30',
-              borderRadius: 12,
+              borderColor: TOKENS.border,
+              borderRadius: 14,
               paddingVertical: 14,
-              opacity: pressed ? 0.82 : 1,
+              opacity: pressed ? 0.86 : 1,
             })}
           >
-            <Text style={{ color: '#E4E4E7', fontSize: 15, fontWeight: '600' }}>Try demo wallet</Text>
+            <Text style={{ color: TOKENS.ink, fontSize: 15, fontWeight: '600' }}>Try demo wallet</Text>
           </Pressable>
         </View>
 
-        {error && (
-          <Text style={{ color: '#F87171', fontSize: 13, lineHeight: 18 }}>{error}</Text>
-        )}
+        {error && <Text style={{ color: TOKENS.loss, fontSize: 13, lineHeight: 18 }}>{error}</Text>}
       </View>
 
-      {/* Sieve rule ledger — hairline rows, tabular numbers, no icon boxes */}
+      {/* Clean white sieve rules ledger */}
       <View
         style={{
-          borderTopWidth: 1,
-          borderTopColor: '#24272E',
+          backgroundColor: TOKENS.surface,
+          borderRadius: 20,
+          borderWidth: 1,
+          borderColor: TOKENS.border,
+          paddingHorizontal: 16,
         }}
       >
-        {RULES.map((rule) => (
+        {RULES.map((rule, idx) => (
           <View
             key={rule.metric}
             style={{
@@ -102,13 +112,13 @@ export function LandingView({
               justifyContent: 'space-between',
               gap: 12,
               paddingVertical: 14,
-              borderBottomWidth: 1,
-              borderBottomColor: '#24272E',
+              borderBottomWidth: idx === RULES.length - 1 ? 0 : 1,
+              borderBottomColor: TOKENS.border,
             }}
           >
             <Text
               style={{
-                color: '#F4F4F5',
+                color: TOKENS.ink,
                 fontSize: 15,
                 fontWeight: '700',
                 fontVariant: ['tabular-nums'],
@@ -116,13 +126,13 @@ export function LandingView({
             >
               {rule.metric}
             </Text>
-            <Text style={{ color: '#A1A1AA', fontSize: 13, flex: 1, textAlign: 'right' }}>{rule.label}</Text>
+            <Text style={{ color: TOKENS.inkSecondary, fontSize: 13, flex: 1, textAlign: 'right' }}>{rule.label}</Text>
           </View>
         ))}
       </View>
 
-      <Text style={{ color: '#52525B', fontSize: 12 }}>
-        Data by CoinGecko · Non-custodial via Mobile Wallet Adapter
+      <Text style={{ color: TOKENS.inkMuted, fontSize: 12 }}>
+        Data by CoinGecko. Non-custodial via Mobile Wallet Adapter.
       </Text>
     </View>
   )

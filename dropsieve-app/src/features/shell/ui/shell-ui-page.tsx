@@ -12,7 +12,7 @@ export function ShellUiPage({ centered, contentClassName, contentContainerClassN
   return (
     <ScrollView
       className="flex-1"
-      style={{ backgroundColor: '#0E0F11' }}
+      style={{ backgroundColor: '#F2F7F6' }}
       contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 18, paddingTop: 10, paddingBottom: 36 }}
       contentInsetAdjustmentBehavior="automatic"
       showsVerticalScrollIndicator={false}

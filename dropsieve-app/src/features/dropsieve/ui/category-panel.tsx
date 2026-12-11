@@ -3,20 +3,21 @@ import Ionicons from '@expo/vector-icons/Ionicons'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import type { ClassifiedHolding } from '@/lib/sieve/types'
 import { HoldingCard } from './holding-card'
+import { TOKENS } from './tokens'
 
 export function CategoryPanel({
   title,
   summary,
-  accent,
+  summaryColor,
   emptyText,
   items,
-  maxHeight = 270,
+  maxHeight = 300,
   defaultOpen = true,
   onSelect,
 }: {
   title: string
   summary: string
-  accent: string
+  summaryColor: string
   emptyText: string
   items: ClassifiedHolding[]
   maxHeight?: number
@@ -29,45 +30,42 @@ export function CategoryPanel({
   return (
     <View
       style={{
-        backgroundColor: '#16181C',
-        borderRadius: 14,
+        backgroundColor: TOKENS.surface,
+        borderRadius: 20,
         borderWidth: 1,
-        borderColor: '#24272E',
+        borderColor: TOKENS.border,
         overflow: 'hidden',
       }}
     >
-      {/* Header row */}
       <Pressable
         onPress={() => setOpen((prev) => !prev)}
         style={{
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
-          paddingHorizontal: 14,
-          paddingVertical: 13,
+          paddingHorizontal: 16,
+          paddingVertical: 14,
           borderBottomWidth: open ? 1 : 0,
-          borderBottomColor: '#24272E',
+          borderBottomColor: TOKENS.border,
         }}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <View style={{ width: 7, height: 7, borderRadius: 99, backgroundColor: accent }} />
-          <Text style={{ color: '#F4F4F5', fontSize: 14, fontWeight: '600' }}>{title}</Text>
-          <Text style={{ color: '#71717A', fontSize: 13, fontVariant: ['tabular-nums'] }}>{items.length}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+          <Text style={{ color: TOKENS.ink, fontSize: 15, fontWeight: '700' }}>{title}</Text>
+          <Text style={{ color: TOKENS.inkMuted, fontSize: 13, fontVariant: ['tabular-nums'] }}>{items.length}</Text>
         </View>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text style={{ color: '#A1A1AA', fontSize: 13, fontWeight: '500', fontVariant: ['tabular-nums'] }}>
+          <Text style={{ color: summaryColor, fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] }}>
             {summary}
           </Text>
-          <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={15} color="#71717A" />
+          <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={TOKENS.inkMuted} />
         </View>
       </Pressable>
 
-      {/* Bounded-height scrollable ledger */}
       {open && (
         <View>
           {items.length === 0 ? (
-            <Text style={{ color: '#71717A', fontSize: 13, paddingHorizontal: 14, paddingVertical: 14 }}>
+            <Text style={{ color: TOKENS.inkMuted, fontSize: 13, paddingHorizontal: 16, paddingVertical: 16 }}>
               {emptyText}
             </Text>
           ) : (
@@ -75,7 +73,6 @@ export function CategoryPanel({
               <ScrollView
                 nestedScrollEnabled
                 showsVerticalScrollIndicator
-                indicatorStyle="white"
                 style={{ maxHeight }}
               >
                 {items.map((holding, idx) => (
@@ -91,12 +88,13 @@ export function CategoryPanel({
                 <View
                   style={{
                     borderTopWidth: 1,
-                    borderTopColor: '#24272E',
+                    borderTopColor: TOKENS.border,
+                    backgroundColor: TOKENS.surfacePressed,
                     paddingVertical: 7,
                     alignItems: 'center',
                   }}
                 >
-                  <Text style={{ color: '#71717A', fontSize: 11 }}>Scroll to see all {items.length} items</Text>
+                  <Text style={{ color: TOKENS.inkMuted, fontSize: 11 }}>Scroll to view all {items.length} items</Text>
                 </View>
               )}
             </>

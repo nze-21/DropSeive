@@ -1,4 +1,4 @@
-import type { Holding, PnlSummary, Transfer } from './types'
+import type { Holding, PnlSummary, Trade, Transfer } from './types'
 
 function asNumber(value: unknown): number | null {
   if (typeof value === 'number' && Number.isFinite(value)) return value
@@ -101,6 +101,39 @@ export function parseTransfersResponse(body: unknown): Transfer[] {
     })
   }
   return transfers
+}
+
+/** Parse a CoinGecko onchain trades response into swap history rows. */
+export function parseTradesResponse(body: unknown): Trade[] {
+  if (!body || typeof body !== 'object') return []
+  const data = (body as Record<string, unknown>).data
+  if (!Array.isArray(data)) return []
+  const trades: Trade[] = []
+  for (const item of data) {
+    const attrs = attributes(item)
+    const id =
+      asString((item as Record<string, unknown>)?.id) ??
+      asString(attrs.tx_hash) ??
+      asString(attrs.transaction_hash)
+    if (!id) continue
+    const kindRaw = (asString(attrs.kind) ?? asString(attrs.side) ?? asString(attrs.type) ?? '').toLowerCase()
+    const side: 'buy' | 'sell' = kindRaw.includes('sell') ? 'sell' : 'buy'
+    const tokenSymbol =
+      asString(attrs.to_token_symbol) ??
+      asString(attrs.token_symbol) ??
+      asString(attrs.symbol) ??
+      asString(attrs.from_token_symbol) ??
+      'TOKEN'
+    trades.push({
+      id,
+      side,
+      tokenSymbol,
+      volumeUsd: asNumber(attrs.volume_in_usd) ?? asNumber(attrs.volume_usd) ?? asNumber(attrs.value_usd),
+      txHash: asString(attrs.tx_hash) ?? asString(attrs.transaction_hash),
+      timestamp: asString(attrs.block_timestamp) ?? asString(attrs.timestamp),
+    })
+  }
+  return trades
 }
 
 /** Parse a CoinGecko onchain PnL response. Returns nulls when the fields are absent. */

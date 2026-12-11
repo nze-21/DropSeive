@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseBalancesResponse, parsePnlResponse, parseTransfersResponse } from './parse'
+import { parseBalancesResponse, parsePnlResponse, parseTradesResponse, parseTransfersResponse } from './parse'
 
 describe('parseBalancesResponse', () => {
   it('parses the GeckoTerminal shape', () => {
@@ -109,6 +109,42 @@ describe('parseTransfersResponse', () => {
   })
   it('returns an empty list for bad input', () => {
     expect(parseTransfersResponse(null)).toHaveLength(0)
+  })
+})
+
+describe('parseTradesResponse', () => {
+  it('parses buy and sell trades with volume in USD', () => {
+    const trades = parseTradesResponse({
+      data: [
+        {
+          id: 'trade-1',
+          attributes: {
+            kind: 'sell',
+            from_token_symbol: 'SKR',
+            volume_in_usd: '42.50',
+            tx_hash: 'tx111',
+            block_timestamp: '2026-12-11T10:00:00Z',
+          },
+        },
+        {
+          id: 'trade-2',
+          attributes: {
+            kind: 'buy',
+            to_token_symbol: 'USDC',
+            volume_in_usd: '15.00',
+          },
+        },
+      ],
+    })
+    expect(trades).toHaveLength(2)
+    expect(trades[0].side).toBe('sell')
+    expect(trades[0].tokenSymbol).toBe('SKR')
+    expect(trades[0].volumeUsd).toBe(42.5)
+    expect(trades[1].side).toBe('buy')
+    expect(trades[1].tokenSymbol).toBe('USDC')
+  })
+  it('returns an empty list for bad input', () => {
+    expect(parseTradesResponse(null)).toEqual([])
   })
 })
 

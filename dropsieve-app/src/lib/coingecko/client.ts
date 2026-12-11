@@ -1,6 +1,6 @@
 import { getProxyBaseUrl } from '@/lib/config'
-import { parseBalancesResponse, parsePnlResponse, parseTransfersResponse } from '@/lib/sieve/parse'
-import type { Holding, PnlSummary, Transfer } from '@/lib/sieve/types'
+import { parseBalancesResponse, parsePnlResponse, parseTradesResponse, parseTransfersResponse } from '@/lib/sieve/parse'
+import type { Holding, PnlSummary, Trade, Transfer } from '@/lib/sieve/types'
 
 export class CoinGeckoProxyError extends Error {
   readonly status: number
@@ -39,6 +39,12 @@ export class CoinGeckoClient {
   async getTransfers(address: string): Promise<Transfer[]> {
     return parseTransfersResponse(
       await this.getJson(`/api/wallets/${encodeURIComponent(address)}/transfers?network=solana`),
+    )
+  }
+
+  async getTrades(address: string): Promise<Trade[]> {
+    return parseTradesResponse(
+      await this.getJson(`/api/wallets/${encodeURIComponent(address)}/trades?network=solana`),
     )
   }
 

@@ -50,6 +50,15 @@ export interface Transfer {
   timestamp: string | null
 }
 
+export interface Trade {
+  id: string
+  side: 'buy' | 'sell'
+  tokenSymbol: string
+  volumeUsd: number | null
+  txHash: string | null
+  timestamp: string | null
+}
+
 export interface PnlSummary {
   realizedUsd: number | null
   unrealizedUsd: number | null

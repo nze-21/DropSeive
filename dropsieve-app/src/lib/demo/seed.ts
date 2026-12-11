@@ -1,4 +1,4 @@
-import type { Holding } from '@/lib/sieve/types'
+import type { Holding, PnlSummary, Trade, Transfer } from '@/lib/sieve/types'
 
 /**
  * Seeded demo holdings. Labelled as demo everywhere they are shown.
@@ -99,3 +99,43 @@ export const DEMO_HOLDINGS: Holding[] = [
 
 export const DEMO_NOTE =
   'Demo data. These holdings are made up for the demo. No real wallet, token, or transaction is involved.'
+
+export const DEMO_PNL: PnlSummary = {
+  realizedUsd: 18.4,
+  unrealizedUsd: 42.5,
+}
+
+export const DEMO_TRANSFERS: Transfer[] = [
+  {
+    mint: 'SeekerAirdrop11111111111111111111111111111111',
+    direction: 'in',
+    amount: '2.5 SKR',
+    txHash: '5DemoTxAirdropReal1111111111111111111111111111',
+    timestamp: '2026-12-11T14:20:00Z',
+  },
+  {
+    mint: 'SpamToken11111111111111111111111111111111111',
+    direction: 'in',
+    amount: '1,000 FREE',
+    txHash: '4DemoTxSpamDust111111111111111111111111111111',
+    timestamp: '2026-12-11T12:05:00Z',
+  },
+  {
+    mint: 'PendingToken11111111111111111111111111111111',
+    direction: 'in',
+    amount: '250 PRE',
+    txHash: '3DemoTxPending1111111111111111111111111111111',
+    timestamp: '2026-12-10T19:40:00Z',
+  },
+]
+
+export const DEMO_TRADES: Trade[] = [
+  {
+    id: 'demo-trade-1',
+    side: 'sell',
+    tokenSymbol: 'SKR',
+    volumeUsd: 18.4,
+    txHash: '2DemoTxSwapSweep11111111111111111111111111111',
+    timestamp: '2026-12-09T16:10:00Z',
+  },
+]

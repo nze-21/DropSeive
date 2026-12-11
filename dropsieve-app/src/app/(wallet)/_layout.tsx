@@ -7,7 +7,7 @@ import { ShellUiHeaderTitle } from '@/features/shell/ui/shell-ui-page-header'
 
 const DROPSIEVE_LOGO = require('../../../assets/images/icon.png')
 
-function NetworkBadge() {
+function NetworkPill() {
   const { cluster, clusters, setCluster } = useAppCluster()
   const isMainnet = cluster.id === 'solana:mainnet'
 
@@ -24,23 +24,23 @@ function NetworkBadge() {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,
-        paddingHorizontal: 11,
-        paddingVertical: 6,
-        borderRadius: 999,
-        backgroundColor: '#111827',
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 8,
+        backgroundColor: '#16181C',
         borderWidth: 1,
-        borderColor: isMainnet ? 'rgba(16, 185, 129, 0.35)' : 'rgba(245, 158, 11, 0.35)',
+        borderColor: '#24272E',
       }}
     >
       <View
         style={{
-          width: 7,
-          height: 7,
-          borderRadius: 999,
-          backgroundColor: isMainnet ? '#10B981' : '#F59E0B',
+          width: 6,
+          height: 6,
+          borderRadius: 99,
+          backgroundColor: isMainnet ? '#4ADE80' : '#FBBF24',
         }}
       />
-      <Text style={{ color: '#F8FAFC', fontSize: 12, fontWeight: '600' }}>{cluster.label}</Text>
+      <Text style={{ color: '#E4E4E7', fontSize: 12, fontWeight: '500' }}>{cluster.label}</Text>
     </Pressable>
   )
 }
@@ -58,11 +58,11 @@ export default function WalletLayout() {
       <Stack.Screen
         name="index"
         options={{
-          headerRight: () => <NetworkBadge />,
+          headerRight: () => <NetworkPill />,
           headerTitle: () => (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Image source={DROPSIEVE_LOGO} style={{ width: 30, height: 30, borderRadius: 9 }} />
-              <Text style={{ color: '#F8FAFC', fontSize: 18, fontWeight: '800', letterSpacing: -0.3 }}>DropSieve</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+              <Image source={DROPSIEVE_LOGO} style={{ width: 26, height: 26, borderRadius: 7 }} />
+              <Text style={{ color: '#F4F4F5', fontSize: 16, fontWeight: '700', letterSpacing: -0.3 }}>DropSieve</Text>
             </View>
           ),
           title: 'DropSieve',
@@ -71,7 +71,7 @@ export default function WalletLayout() {
       <Stack.Screen
         name="activity"
         options={{
-          headerRight: () => <NetworkBadge />,
+          headerRight: () => <NetworkPill />,
           headerTitle: () => (
             <ShellUiHeaderTitle
               foregroundColor={foregroundColor}

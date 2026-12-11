@@ -12,12 +12,12 @@ export function ShellUiPage({ centered, contentClassName, contentContainerClassN
   return (
     <ScrollView
       className="flex-1"
-      style={{ backgroundColor: '#090D16' }}
-      contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 32 }}
+      style={{ backgroundColor: '#0E0F11' }}
+      contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 18, paddingTop: 10, paddingBottom: 36 }}
       contentInsetAdjustmentBehavior="automatic"
       showsVerticalScrollIndicator={false}
     >
-      <View className={cn('gap-4', contentClassName)}>{children}</View>
+      <View className={cn('gap-5', contentClassName)}>{children}</View>
     </ScrollView>
   )
 }

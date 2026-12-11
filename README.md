@@ -16,6 +16,13 @@ A holding is real only when both hold:
 - USD value above $5
 - Pool liquidity above $10,000
 
+Holdings with no price and no liquidity in CoinGecko are placed in **Pending**
+("No market yet — cannot verify value or liquidity"). Users can also tap
+"Watch for launch" on a holding to move it into Pending. Pending holdings
+never send a notification and cannot be swept or closed. The 15-minute
+background check re-evaluates Pending holdings; if one later passes $5 value
+and $10,000 liquidity, it flips to **Real** and notifies the user.
+
 Everything else is spam and never sends a notification. An empty account is
 dead and can be closed. Closing one empty token account returns about
 0.002 SOL of rent.
@@ -40,9 +47,10 @@ tests in `sieve.test.ts`. The thresholds are in `src/lib/config.ts`.
 2. The app asks the proxy for the wallet's balances, transfers, trades, and
    PnL. The proxy adds the CoinGecko key and forwards the call to
    CoinGecko. The app never calls CoinGecko directly and never holds a key.
-3. The sieve classifies each holding as real, spam, or dead.
-4. A background check runs every 15 minutes. It only notifies for a new
-   real holding. Spam never pings the user.
+3. The sieve classifies each holding as real, pending, spam, or dead.
+4. A background check runs every 15 minutes. It re-evaluates Pending holdings
+   and only notifies for a new real holding (including a Pending holding that
+   flips to Real). Pending and spam never ping the user.
 5. From a real holding, the user can get a Jupiter quote through the proxy
    and sign the swap in their wallet. From a dead holding, the user can sign
    a close-account transaction in their wallet. Both need the wallet to

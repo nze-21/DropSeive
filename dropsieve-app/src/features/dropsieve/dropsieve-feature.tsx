@@ -27,9 +27,9 @@ const storage = createMMKV({ id: 'dropsieve' })
 const SEEN_MINTS_KEY = 'dropsieve:seen-mints'
 
 const SCAN_STAGES = [
-  'Fetching on-chain balances from CoinGecko…',
+  'Reading balances from CoinGecko…',
   'Checking pool liquidity above $10K…',
-  'Separating real drops, spam, and dead accounts…',
+  'Sorting real drops, spam, and dead accounts…',
 ] as const
 
 function loadSeenMints(): Set<string> {
@@ -49,10 +49,9 @@ type Mode = 'live' | 'demo'
 interface ToastBanner {
   title: string
   body: string
-  tone: 'real' | 'info'
 }
 
-function ScanningOverlayCard({ stageIndex }: { stageIndex: number }) {
+function ScanningLedger({ stageIndex }: { stageIndex: number }) {
   const [pulse] = useState(() => new Animated.Value(0.35))
   const [sweep] = useState(() => new Animated.Value(0))
 
@@ -60,14 +59,14 @@ function ScanningOverlayCard({ stageIndex }: { stageIndex: number }) {
     const pulseLoop = Animated.loop(
       Animated.sequence([
         Animated.timing(pulse, {
-          toValue: 1,
-          duration: 650,
+          toValue: 0.9,
+          duration: 600,
           easing: Easing.inOut(Easing.ease),
           useNativeDriver: true,
         }),
         Animated.timing(pulse, {
           toValue: 0.35,
-          duration: 650,
+          duration: 600,
           easing: Easing.inOut(Easing.ease),
           useNativeDriver: true,
         }),
@@ -77,7 +76,7 @@ function ScanningOverlayCard({ stageIndex }: { stageIndex: number }) {
       Animated.sequence([
         Animated.timing(sweep, {
           toValue: 1,
-          duration: 1100,
+          duration: 1050,
           easing: Easing.inOut(Easing.cubic),
           useNativeDriver: true,
         }),
@@ -98,86 +97,57 @@ function ScanningOverlayCard({ stageIndex }: { stageIndex: number }) {
 
   const barTranslate = sweep.interpolate({
     inputRange: [0, 1],
-    outputRange: [-140, 280],
+    outputRange: [-120, 280],
   })
 
   return (
-    <View style={{ gap: 12 }}>
-      <View
-        style={{
-          backgroundColor: '#111827',
-          borderRadius: 18,
-          borderWidth: 1,
-          borderColor: 'rgba(16, 185, 129, 0.35)',
-          padding: 16,
-          overflow: 'hidden',
-          gap: 10,
-        }}
-      >
+    <View
+      style={{
+        backgroundColor: '#16181C',
+        borderRadius: 14,
+        borderWidth: 1,
+        borderColor: '#24272E',
+        overflow: 'hidden',
+      }}
+    >
+      <View style={{ padding: 14, gap: 10 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Animated.View
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 12,
-              backgroundColor: 'rgba(16, 185, 129, 0.16)',
-              alignItems: 'center',
-              justifyContent: 'center',
-              opacity: pulse,
-            }}
-          >
-            <ActivityIndicator size="small" color="#10B981" />
-          </Animated.View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: '#F8FAFC', fontSize: 14, fontWeight: '700' }}>Sieve running…</Text>
-            <Text style={{ color: '#94A3B8', fontSize: 12, marginTop: 2 }}>
-              {SCAN_STAGES[stageIndex % SCAN_STAGES.length]}
-            </Text>
-          </View>
+          <ActivityIndicator size="small" color="#F4F4F5" />
+          <Text style={{ color: '#E4E4E7', fontSize: 13, fontWeight: '500', flex: 1 }}>
+            {SCAN_STAGES[stageIndex % SCAN_STAGES.length]}
+          </Text>
         </View>
-
-        <View
-          style={{
-            height: 4,
-            borderRadius: 999,
-            backgroundColor: '#1E293B',
-            overflow: 'hidden',
-          }}
-        >
+        <View style={{ height: 2, backgroundColor: '#24272E', overflow: 'hidden', borderRadius: 2 }}>
           <Animated.View
             style={{
-              width: 140,
-              height: 4,
-              borderRadius: 999,
-              backgroundColor: '#10B981',
+              width: 120,
+              height: 2,
+              backgroundColor: '#F4F4F5',
               transform: [{ translateX: barTranslate }],
             }}
           />
         </View>
       </View>
 
-      {[0, 1].map((idx) => (
+      {[0, 1, 2].map((idx) => (
         <Animated.View
           key={idx}
           style={{
-            backgroundColor: '#111827',
-            borderRadius: 18,
-            borderWidth: 1,
-            borderColor: '#1F2937',
-            padding: 14,
+            borderTopWidth: 1,
+            borderTopColor: '#24272E',
+            paddingHorizontal: 14,
+            paddingVertical: 14,
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
             opacity: pulse,
-            gap: 10,
           }}
         >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={{ width: 42, height: 42, borderRadius: 13, backgroundColor: '#1E293B' }} />
-            <View style={{ flex: 1, gap: 6 }}>
-              <View style={{ width: '42%', height: 12, borderRadius: 6, backgroundColor: '#1E293B' }} />
-              <View style={{ width: '68%', height: 10, borderRadius: 5, backgroundColor: '#172033' }} />
-            </View>
-            <View style={{ width: 54, height: 14, borderRadius: 6, backgroundColor: '#1E293B' }} />
+          <View style={{ gap: 6, flex: 1 }}>
+            <View style={{ width: '34%', height: 11, borderRadius: 4, backgroundColor: '#24272E' }} />
+            <View style={{ width: '58%', height: 9, borderRadius: 4, backgroundColor: '#1E2026' }} />
           </View>
-          <View style={{ width: '85%', height: 10, borderRadius: 5, backgroundColor: '#172033' }} />
+          <View style={{ width: 52, height: 12, borderRadius: 4, backgroundColor: '#24272E' }} />
         </Animated.View>
       ))}
     </View>
@@ -221,20 +191,20 @@ export function DropSieveFeature() {
     if (!scanning) return
     const interval = setInterval(() => {
       setScanStage((prev) => (prev + 1) % SCAN_STAGES.length)
-    }, 600)
+    }, 550)
     return () => clearInterval(interval)
   }, [scanning])
 
   useEffect(() => {
     if (!toast) return
     toastAnim.setValue(0)
-    Animated.spring(toastAnim, {
+    Animated.timing(toastAnim, {
       toValue: 1,
+      duration: 220,
+      easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
-      speed: 18,
-      bounciness: 5,
     }).start()
-    const timer = setTimeout(() => setToast(null), 6000)
+    const timer = setTimeout(() => setToast(null), 5500)
     return () => clearTimeout(timer)
   }, [toast, toastAnim])
 
@@ -278,14 +248,13 @@ export function DropSieveFeature() {
       setScanning(true)
       try {
         if (activeMode === 'demo') {
-          await new Promise((r) => setTimeout(r, 950))
+          await new Promise((r) => setTimeout(r, 900))
           const demoResult = sieveHoldings(DEMO_HOLDINGS)
           const firstReal = demoResult.real[0]
           if (firstReal) {
             setToast({
-              title: 'Demo notification · Real drop',
-              body: `${firstReal.symbol} (${formatCompactUsd(firstReal.usdValue)}) passed the sieve. Spam stays silent.`,
-              tone: 'real',
+              title: `Demo alert · ${firstReal.symbol} (${formatCompactUsd(firstReal.usdValue)})`,
+              body: 'Passed the $5 value and $10K liquidity sieve. Spam stayed silent.',
             })
           }
           seenRef.current = mintSet(DEMO_HOLDINGS)
@@ -303,9 +272,8 @@ export function DropSieveFeature() {
         const newDrops = findNewRealDrops(seenRef.current, scanned)
         if (newDrops.length > 0 && notificationsOn) {
           setToast({
-            title: 'New real airdrop detected',
-            body: `${newDrops.map((h) => h.symbol).join(', ')} passed the $5 value and $10K liquidity sieve.`,
-            tone: 'real',
+            title: `New real drop · ${newDrops.map((h) => h.symbol).join(', ')}`,
+            body: 'Passed the $5 value and $10K liquidity sieve.',
           })
         }
         seenRef.current = mintSet(holdings)
@@ -332,9 +300,8 @@ export function DropSieveFeature() {
       await registerBackgroundCheck()
       setNotificationsOn(true)
       setToast({
-        title: 'Real-drop notifications active',
-        body: 'Background sieve runs every 15 minutes. Spam never pings you.',
-        tone: 'info',
+        title: 'Background alerts enabled',
+        body: 'Checks every 15 minutes. Only new real drops ping you.',
       })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Notifications could not be turned on.')
@@ -355,7 +322,7 @@ export function DropSieveFeature() {
         throw new Error('Token balance is zero — nothing to quote.')
       }
       if (selected.mint === SWEEP_TARGETS[sweepTarget].mint) {
-        throw new Error(`This holding is already ${sweepTarget}. Pick a different sweep target.`)
+        throw new Error(`This holding is already ${sweepTarget}. Pick a different target.`)
       }
       const q = await fetchSwapQuote({
         proxyBaseUrl: proxyUrl,
@@ -377,12 +344,12 @@ export function DropSieveFeature() {
     setSheetError(null)
     if (mode === 'demo') {
       setSheetStatus(
-        `Demo sweep simulated: no transaction was sent. Live, this swaps ${formatTokenAmount(selected.balanceUi)} ${selected.symbol} into ${sweepTarget} via Jupiter, signed in your wallet.`,
+        `Demo sweep simulated — no transaction sent. Live, this swaps ${formatTokenAmount(selected.balanceUi)} ${selected.symbol} into ${sweepTarget} via Jupiter, signed in your wallet.`,
       )
       return
     }
     if (!quote || !account) {
-      setSheetError('Fetch a Jupiter quote first before signing.')
+      setSheetError('Get a Jupiter quote before signing.')
       return
     }
     setBusy(true)
@@ -410,7 +377,7 @@ export function DropSieveFeature() {
     setSheetError(null)
     if (mode === 'demo') {
       setSheetStatus(
-        `Demo close simulated: no transaction was sent. Live, this closes the empty ${selected.symbol} token account and reclaims ~${formatSol(selected.rentSol)} of rent.`,
+        `Demo close simulated — no transaction sent. Live, this closes the empty ${selected.symbol} token account and returns ~${formatSol(selected.rentSol)} of rent.`,
       )
       return
     }
@@ -453,7 +420,7 @@ export function DropSieveFeature() {
 
   return (
     <ShellUiPage>
-      {/* Animated non-blocking notification toast */}
+      {/* Subtle non-blocking notification toast */}
       {toast && (
         <Animated.View
           style={{
@@ -462,226 +429,143 @@ export function DropSieveFeature() {
               {
                 translateY: toastAnim.interpolate({
                   inputRange: [0, 1],
-                  outputRange: [-14, 0],
+                  outputRange: [-10, 0],
                 }),
               },
             ],
             flexDirection: 'row',
             alignItems: 'center',
             gap: 12,
-            backgroundColor: toast.tone === 'real' ? '#0D261F' : '#0E2436',
-            borderRadius: 16,
+            backgroundColor: '#16181C',
+            borderRadius: 12,
             borderWidth: 1,
-            borderColor: toast.tone === 'real' ? 'rgba(16, 185, 129, 0.45)' : 'rgba(34, 211, 238, 0.4)',
-            padding: 13,
+            borderColor: '#24272E',
+            borderLeftWidth: 3,
+            borderLeftColor: '#4ADE80',
+            paddingHorizontal: 13,
+            paddingVertical: 11,
           }}
         >
-          <View
-            style={{
-              width: 34,
-              height: 34,
-              borderRadius: 11,
-              backgroundColor: toast.tone === 'real' ? 'rgba(16, 185, 129, 0.2)' : 'rgba(34, 211, 238, 0.2)',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Ionicons
-              name={toast.tone === 'real' ? 'sparkles' : 'notifications'}
-              size={17}
-              color={toast.tone === 'real' ? '#10B981' : '#22D3EE'}
-            />
-          </View>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={{ color: toast.tone === 'real' ? '#34D399' : '#38BDF8', fontSize: 12, fontWeight: '800' }}>
-              {toast.title}
-            </Text>
-            <Text style={{ color: '#E2E8F0', fontSize: 12, lineHeight: 16 }}>{toast.body}</Text>
+            <Text style={{ color: '#F4F4F5', fontSize: 13, fontWeight: '600' }}>{toast.title}</Text>
+            <Text style={{ color: '#A1A1AA', fontSize: 12, lineHeight: 16 }}>{toast.body}</Text>
           </View>
           <Pressable onPress={() => setToast(null)} hitSlop={8}>
-            <Ionicons name="close" size={18} color="#94A3B8" />
+            <Ionicons name="close" size={16} color="#71717A" />
           </Pressable>
         </Animated.View>
       )}
 
-      {/* Hero Sieve Card */}
-      <View
-        style={{
-          backgroundColor: '#111827',
-          borderRadius: 24,
-          borderWidth: 1,
-          borderColor: '#1F2937',
-          padding: 18,
-          gap: 16,
-        }}
-      >
-        {/* Top bar: Mode toggle + Wallet status */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-          <View
-            style={{
-              flexDirection: 'row',
-              backgroundColor: '#090D16',
-              borderRadius: 12,
-              padding: 3,
-              borderWidth: 1,
-              borderColor: '#1E293B',
-            }}
-          >
-            {(['live', 'demo'] as const).map((m) => {
-              const active = mode === m
-              return (
-                <Pressable
-                  key={m}
-                  onPress={() => {
-                    setMode(m)
-                    setResult(null)
-                    setSelected(null)
-                    setError(null)
-                    setToast(null)
-                  }}
-                  style={{
-                    paddingHorizontal: 14,
-                    paddingVertical: 7,
-                    borderRadius: 9,
-                    backgroundColor: active ? '#10B981' : 'transparent',
-                  }}
-                >
-                  <Text
-                    style={{
-                      color: active ? '#052E16' : '#94A3B8',
-                      fontSize: 12,
-                      fontWeight: '800',
-                    }}
-                  >
-                    {m === 'live' ? 'Live' : 'Demo'}
-                  </Text>
-                </Pressable>
-              )
-            })}
-          </View>
-
-          {mode === 'live' && account ? (
-            <Pressable
-              onPress={() => disconnect()}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 6,
-                backgroundColor: '#090D16',
-                borderRadius: 10,
-                borderWidth: 1,
-                borderColor: '#1E293B',
-                paddingHorizontal: 10,
-                paddingVertical: 6,
-              }}
-            >
-              <View style={{ width: 6, height: 6, borderRadius: 99, backgroundColor: '#10B981' }} />
-              <Text style={{ color: '#E2E8F0', fontSize: 11, fontWeight: '700' }}>{ellipsify(account.address, 4)}</Text>
-              <Ionicons name="log-out-outline" size={13} color="#64748B" />
-            </Pressable>
-          ) : mode === 'demo' ? (
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 5,
-                backgroundColor: 'rgba(245, 158, 11, 0.12)',
-                borderRadius: 10,
-                paddingHorizontal: 9,
-                paddingVertical: 5,
-              }}
-            >
-              <View style={{ width: 6, height: 6, borderRadius: 99, backgroundColor: '#F59E0B' }} />
-              <Text style={{ color: '#FBBF24', fontSize: 11, fontWeight: '700' }}>Seeded Demo</Text>
-            </View>
-          ) : (
-            <Text style={{ color: '#64748B', fontSize: 11, fontWeight: '600' }}>No wallet</Text>
-          )}
-        </View>
-
-        {/* Primary balance & rent headline */}
-        <View style={{ gap: 4 }}>
-          <Text style={{ color: '#94A3B8', fontSize: 12, fontWeight: '600', letterSpacing: 0.2 }}>
-            Real Airdrops Value
-          </Text>
-          <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 }}>
-            <Text style={{ color: '#F8FAFC', fontSize: 34, fontWeight: '800', letterSpacing: -0.8 }}>
-              {result ? formatCompactUsd(result.realUsdTotal) : '$0.00'}
-            </Text>
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 4,
-                backgroundColor: 'rgba(34, 211, 238, 0.12)',
-                borderRadius: 999,
-                paddingHorizontal: 10,
-                paddingVertical: 5,
-              }}
-            >
-              <Ionicons name="sparkles-outline" size={12} color="#22D3EE" />
-              <Text style={{ color: '#22D3EE', fontSize: 11, fontWeight: '800' }}>
-                +{result ? formatSol(result.deadRentSolTotal) : '0 SOL'} rent
-              </Text>
-            </View>
-          </View>
-          <Text style={{ color: '#64748B', fontSize: 12, lineHeight: 17 }}>
-            {mode === 'demo'
-              ? DEMO_NOTE
-              : 'Real only if value > $5 and pool liquidity > $10K. Everything else stays silent.'}
-          </Text>
-        </View>
-
-        {/* Stats row inside hero */}
+      {/* Mode switcher & wallet bar */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
         <View
           style={{
             flexDirection: 'row',
-            backgroundColor: '#090D16',
-            borderRadius: 16,
+            backgroundColor: '#16181C',
+            borderRadius: 10,
+            padding: 3,
             borderWidth: 1,
-            borderColor: '#1E293B',
-            paddingVertical: 12,
+            borderColor: '#24272E',
           }}
         >
-          <View style={{ flex: 1, alignItems: 'center', gap: 3 }}>
-            <Text style={{ color: '#10B981', fontSize: 11, fontWeight: '700', letterSpacing: 0.4 }}>REAL</Text>
-            <Text style={{ color: '#F8FAFC', fontSize: 17, fontWeight: '800' }}>{result ? result.real.length : '—'}</Text>
-          </View>
-          <View style={{ width: 1, backgroundColor: '#1E293B' }} />
-          <View style={{ flex: 1, alignItems: 'center', gap: 3 }}>
-            <Text style={{ color: '#F59E0B', fontSize: 11, fontWeight: '700', letterSpacing: 0.4 }}>SPAM</Text>
-            <Text style={{ color: '#F8FAFC', fontSize: 17, fontWeight: '800' }}>{result ? result.spam.length : '—'}</Text>
-          </View>
-          <View style={{ width: 1, backgroundColor: '#1E293B' }} />
-          <View style={{ flex: 1, alignItems: 'center', gap: 3 }}>
-            <Text style={{ color: '#22D3EE', fontSize: 11, fontWeight: '700', letterSpacing: 0.4 }}>DEAD</Text>
-            <Text style={{ color: '#F8FAFC', fontSize: 17, fontWeight: '800' }}>{result ? result.dead.length : '—'}</Text>
-          </View>
+          {(['live', 'demo'] as const).map((m) => {
+            const active = mode === m
+            return (
+              <Pressable
+                key={m}
+                onPress={() => {
+                  setMode(m)
+                  setResult(null)
+                  setSelected(null)
+                  setError(null)
+                  setToast(null)
+                }}
+                style={{
+                  paddingHorizontal: 13,
+                  paddingVertical: 6,
+                  borderRadius: 7,
+                  backgroundColor: active ? '#272A30' : 'transparent',
+                }}
+              >
+                <Text style={{ color: active ? '#F4F4F5' : '#71717A', fontSize: 13, fontWeight: '600' }}>
+                  {m === 'live' ? 'Live' : 'Demo'}
+                </Text>
+              </Pressable>
+            )
+          })}
         </View>
 
-        {/* Primary CTA button */}
+        {mode === 'live' && account ? (
+          <Pressable
+            onPress={() => disconnect()}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              paddingHorizontal: 10,
+              paddingVertical: 6,
+              borderRadius: 8,
+              backgroundColor: '#16181C',
+              borderWidth: 1,
+              borderColor: '#24272E',
+            }}
+          >
+            <Text style={{ color: '#E4E4E7', fontSize: 12, fontWeight: '500', fontVariant: ['tabular-nums'] }}>
+              {ellipsify(account.address, 4)}
+            </Text>
+            <Ionicons name="log-out-outline" size={13} color="#71717A" />
+          </Pressable>
+        ) : (
+          <Text style={{ color: mode === 'demo' ? '#FBBF24' : '#71717A', fontSize: 12, fontWeight: '500' }}>
+            {mode === 'demo' ? 'Demo data' : 'Not connected'}
+          </Text>
+        )}
+      </View>
+
+      {/* Open ledger balance block directly on canvas */}
+      <View style={{ gap: 6, paddingVertical: 4 }}>
+        <Text style={{ color: '#A1A1AA', fontSize: 13 }}>Real drops value</Text>
+        <Text
+          style={{
+            color: '#F4F4F5',
+            fontSize: 40,
+            fontWeight: '700',
+            letterSpacing: -1.2,
+            fontVariant: ['tabular-nums'],
+          }}
+        >
+          {result ? formatCompactUsd(result.realUsdTotal) : '$0.00'}
+        </Text>
+        <Text style={{ color: '#A1A1AA', fontSize: 13, fontVariant: ['tabular-nums'] }}>
+          {result
+            ? `${result.real.length} real · ${result.spam.length} spam muted · ${formatSol(result.deadRentSolTotal)} rent`
+            : mode === 'demo'
+              ? DEMO_NOTE
+              : 'Real only above $5 value and $10K pool liquidity.'}
+        </Text>
+      </View>
+
+      {/* Action row: Primary Scan/Connect + Alerts toggle button */}
+      <View style={{ flexDirection: 'row', gap: 10 }}>
         {!account && mode === 'live' ? (
           <Pressable
             onPress={handleConnect}
             disabled={connecting}
             style={({ pressed }) => ({
+              flex: 1,
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
               gap: 8,
-              backgroundColor: '#10B981',
-              borderRadius: 15,
-              paddingVertical: 15,
-              opacity: connecting ? 0.7 : pressed ? 0.88 : 1,
+              backgroundColor: '#F4F4F5',
+              borderRadius: 12,
+              paddingVertical: 14,
+              opacity: connecting ? 0.7 : pressed ? 0.86 : 1,
             })}
           >
-            {connecting ? (
-              <ActivityIndicator size="small" color="#052E16" />
-            ) : (
-              <Ionicons name="wallet-outline" size={18} color="#052E16" />
-            )}
-            <Text style={{ color: '#052E16', fontSize: 15, fontWeight: '800' }}>
-              {connecting ? 'Connecting wallet…' : 'Connect Solana Wallet'}
+            {connecting && <ActivityIndicator size="small" color="#0E0F11" />}
+            <Text style={{ color: '#0E0F11', fontSize: 15, fontWeight: '700' }}>
+              {connecting ? 'Connecting…' : 'Connect wallet'}
             </Text>
           </Pressable>
         ) : (
@@ -689,162 +573,105 @@ export function DropSieveFeature() {
             onPress={() => scan()}
             disabled={scanning}
             style={({ pressed }) => ({
+              flex: 1,
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
               gap: 8,
-              backgroundColor: '#10B981',
-              borderRadius: 15,
-              paddingVertical: 15,
-              opacity: scanning ? 0.8 : pressed ? 0.88 : 1,
+              backgroundColor: '#F4F4F5',
+              borderRadius: 12,
+              paddingVertical: 14,
+              opacity: scanning ? 0.75 : pressed ? 0.86 : 1,
             })}
           >
-            {scanning ? (
-              <ActivityIndicator size="small" color="#052E16" />
-            ) : (
-              <Ionicons name="scan-outline" size={18} color="#052E16" />
-            )}
-            <Text style={{ color: '#052E16', fontSize: 15, fontWeight: '800' }}>
-              {scanning ? 'Scanning wallet…' : result ? 'Rescan Wallet' : 'Scan Wallet'}
+            {scanning && <ActivityIndicator size="small" color="#0E0F11" />}
+            <Text style={{ color: '#0E0F11', fontSize: 15, fontWeight: '700' }}>
+              {scanning ? 'Scanning…' : result ? 'Scan again' : 'Scan wallet'}
             </Text>
           </Pressable>
         )}
-      </View>
 
-      {/* Compact Notifications Strip */}
-      <Pressable
-        onPress={enableNotifications}
-        style={({ pressed }) => ({
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 12,
-          backgroundColor: '#111827',
-          borderRadius: 18,
-          borderWidth: 1,
-          borderColor: notificationsOn ? 'rgba(16, 185, 129, 0.35)' : '#1F2937',
-          padding: 14,
-          opacity: pressed ? 0.9 : 1,
-        })}
-      >
-        <View
-          style={{
-            width: 38,
-            height: 38,
-            borderRadius: 12,
-            backgroundColor: notificationsOn ? 'rgba(16, 185, 129, 0.16)' : '#1E293B',
+        <Pressable
+          onPress={enableNotifications}
+          style={({ pressed }) => ({
+            flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',
-          }}
+            gap: 6,
+            paddingHorizontal: 14,
+            borderRadius: 12,
+            backgroundColor: '#16181C',
+            borderWidth: 1,
+            borderColor: notificationsOn ? '#4ADE80' : '#24272E',
+            opacity: pressed ? 0.82 : 1,
+          })}
         >
           <Ionicons
             name={notificationsOn ? 'notifications' : 'notifications-outline'}
-            size={18}
-            color={notificationsOn ? '#10B981' : '#94A3B8'}
+            size={17}
+            color={notificationsOn ? '#4ADE80' : '#A1A1AA'}
           />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={{ color: '#F8FAFC', fontSize: 13, fontWeight: '700' }}>
-            {notificationsOn ? 'Real-drop alerts active' : 'Turn on real-drop alerts'}
+          <Text style={{ color: notificationsOn ? '#4ADE80' : '#E4E4E7', fontSize: 13, fontWeight: '600' }}>
+            {notificationsOn ? 'Alerts on' : 'Alerts'}
           </Text>
-          <Text style={{ color: '#94A3B8', fontSize: 11, marginTop: 2 }}>
-            Background sieve every 15 min · spam never pings you
-          </Text>
-        </View>
-        <View
-          style={{
-            paddingHorizontal: 10,
-            paddingVertical: 5,
-            borderRadius: 999,
-            backgroundColor: notificationsOn ? 'rgba(16, 185, 129, 0.16)' : '#1E293B',
-          }}
-        >
-          <Text style={{ color: notificationsOn ? '#10B981' : '#CBD5E1', fontSize: 11, fontWeight: '800' }}>
-            {notificationsOn ? 'ON' : 'ENABLE'}
-          </Text>
-        </View>
-      </Pressable>
+        </Pressable>
+      </View>
 
-      {/* Proxy missing or scan error */}
       {mode === 'live' && !proxyUrl && (
-        <View
-          style={{
-            backgroundColor: 'rgba(245, 158, 11, 0.12)',
-            borderRadius: 14,
-            borderWidth: 1,
-            borderColor: 'rgba(245, 158, 11, 0.35)',
-            padding: 12,
-          }}
-        >
-          <Text style={{ color: '#FBBF24', fontSize: 12 }}>
-            No proxy set. Live mode needs EXPO_PUBLIC_DROPSIEVE_PROXY_URL. Demo mode works without it.
-          </Text>
-        </View>
+        <Text style={{ color: '#FBBF24', fontSize: 12 }}>
+          No proxy set. Live mode needs EXPO_PUBLIC_DROPSIEVE_PROXY_URL.
+        </Text>
       )}
+      {error && <Text style={{ color: '#F87171', fontSize: 13 }}>{error}</Text>}
 
-      {error && (
-        <View
-          style={{
-            backgroundColor: 'rgba(239, 68, 68, 0.12)',
-            borderRadius: 14,
-            borderWidth: 1,
-            borderColor: 'rgba(239, 68, 68, 0.35)',
-            padding: 12,
-          }}
-        >
-          <Text style={{ color: '#FCA5A5', fontSize: 12 }}>{error}</Text>
-        </View>
-      )}
+      {/* Active scanning animation */}
+      {scanning && <ScanningLedger stageIndex={scanStage} />}
 
-      {/* Active scanning animation + skeleton */}
-      {scanning && <ScanningOverlayCard stageIndex={scanStage} />}
-
-      {/* Bounded-height scrollable category panels */}
+      {/* Bounded-height scrollable category ledgers */}
       {!scanning && result && (
         <View style={{ gap: 12 }}>
           <CategoryPanel
-            title="Real Drops"
-            badge={`${result.real.length} · ${formatCompactUsd(result.realUsdTotal)}`}
-            accent="#10B981"
+            title="Real drops"
+            summary={formatCompactUsd(result.realUsdTotal)}
+            accent="#4ADE80"
             emptyText="No holdings above $5 with over $10K liquidity in this scan."
             items={result.real}
-            maxHeight={300}
+            maxHeight={280}
             defaultOpen
             onSelect={openHolding}
           />
           <CategoryPanel
-            title="Dead Accounts"
-            badge={`${result.dead.length} · +${formatSol(result.deadRentSolTotal)}`}
-            accent="#22D3EE"
+            title="Dead accounts"
+            summary={formatSol(result.deadRentSolTotal)}
+            accent="#7DD3FC"
             emptyText="No zero-balance token accounts found."
             items={result.dead}
-            maxHeight={260}
+            maxHeight={240}
             defaultOpen
             onSelect={openHolding}
           />
           <CategoryPanel
-            title="Spam Filtered"
-            badge={`${result.spam.length} muted`}
-            accent="#F59E0B"
+            title="Spam filtered"
+            summary="Muted"
+            accent="#FBBF24"
             emptyText="No spam tokens detected."
             items={result.spam}
-            maxHeight={260}
+            maxHeight={240}
             defaultOpen={result.real.length === 0 && result.dead.length === 0}
             onSelect={openHolding}
           />
         </View>
       )}
 
-      {/* Back to landing overview + attribution */}
-      <View style={{ alignItems: 'center', gap: 6, paddingTop: 4 }}>
+      {/* Footer */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4 }}>
         <Pressable onPress={() => setEntered(false)}>
-          <Text style={{ color: '#64748B', fontSize: 11, fontWeight: '600' }}>← Back to overview</Text>
+          <Text style={{ color: '#71717A', fontSize: 12 }}>← Overview</Text>
         </Pressable>
-        <Text style={{ color: '#475569', fontSize: 11, textAlign: 'center' }}>
-          Data by CoinGecko · Onchain wallet balances, transfers, trades, and PnL
-        </Text>
+        <Text style={{ color: '#52525B', fontSize: 11 }}>Data by CoinGecko</Text>
       </View>
 
-      {/* Bottom-Sheet Modal for Sweep / Close / Spam Detail */}
+      {/* Bottom Sheet for Sweep / Close / Detail */}
       <Modal visible={selected !== null} transparent animationType="slide" onRequestClose={closeSheet}>
         <Pressable
           onPress={closeSheet}
@@ -854,23 +681,22 @@ export function DropSieveFeature() {
             onPress={(e) => e.stopPropagation()}
             style={{
               maxHeight: '84%',
-              backgroundColor: '#0F172A',
-              borderTopLeftRadius: 28,
-              borderTopRightRadius: 28,
+              backgroundColor: '#16181C',
+              borderTopLeftRadius: 22,
+              borderTopRightRadius: 22,
               borderTopWidth: 1,
-              borderColor: '#1E293B',
+              borderColor: '#24272E',
               paddingHorizontal: 20,
               paddingTop: 12,
               paddingBottom: 32,
             }}
           >
-            {/* Drag handle */}
             <View
               style={{
-                width: 40,
+                width: 36,
                 height: 4,
                 borderRadius: 99,
-                backgroundColor: '#334155',
+                backgroundColor: '#3F3F46',
                 alignSelf: 'center',
                 marginBottom: 16,
               }}
@@ -880,54 +706,51 @@ export function DropSieveFeature() {
                 <View style={{ gap: 16 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
                     <View style={{ flex: 1 }}>
-                      <Text style={{ color: '#F8FAFC', fontSize: 20, fontWeight: '800' }}>
+                      <Text style={{ color: '#F4F4F5', fontSize: 19, fontWeight: '700' }}>
                         {selected.symbol} · {selected.name}
                       </Text>
-                      <Text style={{ color: '#94A3B8', fontSize: 12, lineHeight: 18, marginTop: 4 }}>
+                      <Text style={{ color: '#A1A1AA', fontSize: 13, lineHeight: 19, marginTop: 4 }}>
                         {selected.reason}
                       </Text>
                     </View>
-                    <Pressable
-                      onPress={closeSheet}
-                      style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: 10,
-                        backgroundColor: '#1E293B',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <Ionicons name="close" size={18} color="#CBD5E1" />
+                    <Pressable onPress={closeSheet} hitSlop={8}>
+                      <Ionicons name="close" size={20} color="#A1A1AA" />
                     </Pressable>
                   </View>
 
-                  {/* 3-column metrics strip */}
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
-                    <View style={{ flex: 1, backgroundColor: '#111827', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: '#1E293B' }}>
-                      <Text style={{ color: '#64748B', fontSize: 11, fontWeight: '600' }}>Value</Text>
-                      <Text style={{ color: '#F8FAFC', fontSize: 15, fontWeight: '800', marginTop: 4 }}>
+                  {/* Hairline metrics row */}
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      borderTopWidth: 1,
+                      borderBottomWidth: 1,
+                      borderColor: '#24272E',
+                      paddingVertical: 12,
+                    }}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: '#71717A', fontSize: 12 }}>Value</Text>
+                      <Text style={{ color: '#F4F4F5', fontSize: 15, fontWeight: '700', marginTop: 3, fontVariant: ['tabular-nums'] }}>
                         {formatCompactUsd(selected.usdValue)}
                       </Text>
                     </View>
-                    <View style={{ flex: 1, backgroundColor: '#111827', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: '#1E293B' }}>
-                      <Text style={{ color: '#64748B', fontSize: 11, fontWeight: '600' }}>Liquidity</Text>
-                      <Text style={{ color: '#F8FAFC', fontSize: 15, fontWeight: '800', marginTop: 4 }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: '#71717A', fontSize: 12 }}>Liquidity</Text>
+                      <Text style={{ color: '#F4F4F5', fontSize: 15, fontWeight: '700', marginTop: 3, fontVariant: ['tabular-nums'] }}>
                         {selected.liquidityUsd === null ? 'N/A' : formatCompactUsd(selected.liquidityUsd)}
                       </Text>
                     </View>
-                    <View style={{ flex: 1, backgroundColor: '#111827', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: '#1E293B' }}>
-                      <Text style={{ color: '#64748B', fontSize: 11, fontWeight: '600' }}>Balance</Text>
-                      <Text style={{ color: '#F8FAFC', fontSize: 15, fontWeight: '800', marginTop: 4 }} numberOfLines={1}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: '#71717A', fontSize: 12 }}>Balance</Text>
+                      <Text style={{ color: '#F4F4F5', fontSize: 15, fontWeight: '700', marginTop: 3, fontVariant: ['tabular-nums'] }} numberOfLines={1}>
                         {formatTokenAmount(selected.balanceUi)}
                       </Text>
                     </View>
                   </View>
 
-                  {/* Sweep section for Real holdings */}
                   {selected.kind === 'real' && (
                     <View style={{ gap: 12 }}>
-                      <Text style={{ color: '#E2E8F0', fontSize: 13, fontWeight: '700' }}>Sweep target</Text>
+                      <Text style={{ color: '#E4E4E7', fontSize: 13, fontWeight: '600' }}>Sweep into</Text>
                       <View style={{ flexDirection: 'row', gap: 8 }}>
                         {(['SOL', 'USDC', 'SKR'] as const).map((target) => {
                           const active = sweepTarget === target
@@ -943,14 +766,14 @@ export function DropSieveFeature() {
                               style={{
                                 flex: 1,
                                 alignItems: 'center',
-                                paddingVertical: 11,
-                                borderRadius: 12,
+                                paddingVertical: 10,
+                                borderRadius: 10,
                                 borderWidth: 1,
-                                borderColor: active ? '#10B981' : '#334155',
-                                backgroundColor: active ? 'rgba(16, 185, 129, 0.16)' : '#111827',
+                                borderColor: active ? '#F4F4F5' : '#272A30',
+                                backgroundColor: active ? '#272A30' : '#0E0F11',
                               }}
                             >
-                              <Text style={{ color: active ? '#34D399' : '#94A3B8', fontSize: 13, fontWeight: '800' }}>
+                              <Text style={{ color: active ? '#F4F4F5' : '#A1A1AA', fontSize: 13, fontWeight: '600' }}>
                                 {target}
                               </Text>
                             </Pressable>
@@ -968,40 +791,34 @@ export function DropSieveFeature() {
                               alignItems: 'center',
                               justifyContent: 'center',
                               gap: 8,
-                              backgroundColor: '#1E293B',
-                              borderWidth: 1,
-                              borderColor: '#334155',
-                              borderRadius: 14,
-                              paddingVertical: 14,
-                              opacity: busy ? 0.7 : pressed ? 0.88 : 1,
+                              backgroundColor: '#24272E',
+                              borderRadius: 12,
+                              paddingVertical: 13,
+                              opacity: busy ? 0.7 : pressed ? 0.85 : 1,
                             })}
                           >
-                            {busy && !quote ? (
-                              <ActivityIndicator size="small" color="#F8FAFC" />
-                            ) : (
-                              <Ionicons name="analytics-outline" size={17} color="#F8FAFC" />
-                            )}
-                            <Text style={{ color: '#F8FAFC', fontSize: 14, fontWeight: '700' }}>
-                              {busy && !quote ? 'Fetching Jupiter quote…' : 'Get Jupiter Quote'}
+                            {busy && !quote && <ActivityIndicator size="small" color="#F4F4F5" />}
+                            <Text style={{ color: '#F4F4F5', fontSize: 14, fontWeight: '600' }}>
+                              {busy && !quote ? 'Fetching Jupiter quote…' : 'Get Jupiter quote'}
                             </Text>
                           </Pressable>
 
                           {quote && (
                             <View
                               style={{
-                                backgroundColor: '#111827',
-                                borderRadius: 14,
+                                backgroundColor: '#0E0F11',
+                                borderRadius: 10,
                                 borderWidth: 1,
-                                borderColor: 'rgba(16, 185, 129, 0.35)',
-                                padding: 13,
+                                borderColor: '#24272E',
+                                padding: 12,
                                 gap: 3,
                               }}
                             >
-                              <Text style={{ color: '#F8FAFC', fontSize: 13, fontWeight: '700' }}>
+                              <Text style={{ color: '#F4F4F5', fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] }}>
                                 {formatTokenAmount(selected.balanceUi)} {selected.symbol} → ~{formattedQuoteOut}{' '}
                                 {sweepTarget}
                               </Text>
-                              <Text style={{ color: '#94A3B8', fontSize: 11 }}>
+                              <Text style={{ color: '#71717A', fontSize: 12 }}>
                                 Price impact {quote.priceImpactPct || '0'}% · Jupiter v6 ({cluster.label})
                               </Text>
                             </View>
@@ -1015,19 +832,15 @@ export function DropSieveFeature() {
                               alignItems: 'center',
                               justifyContent: 'center',
                               gap: 8,
-                              backgroundColor: '#10B981',
-                              borderRadius: 14,
-                              paddingVertical: 15,
-                              opacity: busy || !quote ? 0.45 : pressed ? 0.88 : 1,
+                              backgroundColor: '#F4F4F5',
+                              borderRadius: 12,
+                              paddingVertical: 14,
+                              opacity: busy || !quote ? 0.4 : pressed ? 0.85 : 1,
                             })}
                           >
-                            {busy && quote ? (
-                              <ActivityIndicator size="small" color="#052E16" />
-                            ) : (
-                              <Ionicons name="swap-horizontal" size={18} color="#052E16" />
-                            )}
-                            <Text style={{ color: '#052E16', fontSize: 14, fontWeight: '800' }}>
-                              {busy && quote ? 'Waiting for wallet…' : `Sign Swap into ${sweepTarget}`}
+                            {busy && quote && <ActivityIndicator size="small" color="#0E0F11" />}
+                            <Text style={{ color: '#0E0F11', fontSize: 15, fontWeight: '700' }}>
+                              {busy && quote ? 'Waiting for wallet…' : `Sign swap into ${sweepTarget}`}
                             </Text>
                           </Pressable>
                         </View>
@@ -1035,31 +848,27 @@ export function DropSieveFeature() {
                         <Pressable
                           onPress={sweep}
                           style={({ pressed }) => ({
-                            flexDirection: 'row',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            gap: 8,
-                            backgroundColor: '#10B981',
-                            borderRadius: 14,
-                            paddingVertical: 15,
-                            opacity: pressed ? 0.88 : 1,
+                            backgroundColor: '#F4F4F5',
+                            borderRadius: 12,
+                            paddingVertical: 14,
+                            opacity: pressed ? 0.85 : 1,
                           })}
                         >
-                          <Ionicons name="swap-horizontal" size={18} color="#052E16" />
-                          <Text style={{ color: '#052E16', fontSize: 14, fontWeight: '800' }}>
-                            Simulate Sweep into {sweepTarget} (Demo)
+                          <Text style={{ color: '#0E0F11', fontSize: 15, fontWeight: '700' }}>
+                            Simulate sweep into {sweepTarget} (demo)
                           </Text>
                         </Pressable>
                       )}
                     </View>
                   )}
 
-                  {/* Close section for Dead holdings */}
                   {selected.kind === 'dead' && (
                     <View style={{ gap: 12 }}>
-                      <Text style={{ color: '#CBD5E1', fontSize: 13, lineHeight: 19 }}>
+                      <Text style={{ color: '#A1A1AA', fontSize: 13, lineHeight: 19 }}>
                         Closing this zero-balance SPL token account returns about {formatSol(selected.rentSol)} of rent
-                        directly to your wallet.
+                        to your wallet.
                       </Text>
                       <Pressable
                         onPress={closeAccount}
@@ -1069,65 +878,35 @@ export function DropSieveFeature() {
                           alignItems: 'center',
                           justifyContent: 'center',
                           gap: 8,
-                          backgroundColor: '#22D3EE',
-                          borderRadius: 14,
-                          paddingVertical: 15,
-                          opacity: busy ? 0.7 : pressed ? 0.88 : 1,
+                          backgroundColor: '#F4F4F5',
+                          borderRadius: 12,
+                          paddingVertical: 14,
+                          opacity: busy ? 0.7 : pressed ? 0.85 : 1,
                         })}
                       >
-                        {busy ? (
-                          <ActivityIndicator size="small" color="#082F49" />
-                        ) : (
-                          <Ionicons name="sparkles-outline" size={17} color="#082F49" />
-                        )}
-                        <Text style={{ color: '#082F49', fontSize: 14, fontWeight: '800' }}>
+                        {busy && <ActivityIndicator size="small" color="#0E0F11" />}
+                        <Text style={{ color: '#0E0F11', fontSize: 15, fontWeight: '700' }}>
                           {busy
                             ? 'Waiting for wallet…'
                             : mode === 'demo'
-                              ? 'Simulate Close (Demo)'
-                              : 'Close Account in Wallet'}
+                              ? 'Simulate close (demo)'
+                              : 'Close account in wallet'}
                         </Text>
                       </Pressable>
                     </View>
                   )}
 
-                  {/* Spam explanation */}
                   {selected.kind === 'spam' && (
-                    <Text style={{ color: '#94A3B8', fontSize: 13, lineHeight: 19 }}>
+                    <Text style={{ color: '#A1A1AA', fontSize: 13, lineHeight: 19 }}>
                       DropSieve does not prove this token is a drainer. It only shows the token fails the $5 value and
                       $10K liquidity sieve, so it stays silent and out of your notifications.
                     </Text>
                   )}
 
-                  {sheetError && (
-                    <View
-                      style={{
-                        backgroundColor: 'rgba(239, 68, 68, 0.14)',
-                        borderRadius: 12,
-                        borderWidth: 1,
-                        borderColor: 'rgba(239, 68, 68, 0.35)',
-                        padding: 12,
-                      }}
-                    >
-                      <Text style={{ color: '#FCA5A5', fontSize: 12, lineHeight: 17 }}>{sheetError}</Text>
-                    </View>
-                  )}
+                  {sheetError && <Text style={{ color: '#F87171', fontSize: 12, lineHeight: 17 }}>{sheetError}</Text>}
+                  {sheetStatus && <Text style={{ color: '#4ADE80', fontSize: 12, lineHeight: 18 }}>{sheetStatus}</Text>}
 
-                  {sheetStatus && (
-                    <View
-                      style={{
-                        backgroundColor: 'rgba(16, 185, 129, 0.14)',
-                        borderRadius: 12,
-                        borderWidth: 1,
-                        borderColor: 'rgba(16, 185, 129, 0.38)',
-                        padding: 12,
-                      }}
-                    >
-                      <Text style={{ color: '#6EE7B7', fontSize: 12, lineHeight: 18 }}>{sheetStatus}</Text>
-                    </View>
-                  )}
-
-                  <Text style={{ color: '#475569', fontSize: 11 }}>Data by CoinGecko</Text>
+                  <Text style={{ color: '#52525B', fontSize: 11 }}>Data by CoinGecko</Text>
                 </View>
               )}
             </ScrollView>

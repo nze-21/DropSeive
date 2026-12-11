@@ -6,16 +6,16 @@ import { HoldingCard } from './holding-card'
 
 export function CategoryPanel({
   title,
-  badge,
+  summary,
   accent,
   emptyText,
   items,
-  maxHeight = 290,
+  maxHeight = 270,
   defaultOpen = true,
   onSelect,
 }: {
   title: string
-  badge: string
+  summary: string
   accent: string
   emptyText: string
   items: ClassifiedHolding[]
@@ -24,70 +24,82 @@ export function CategoryPanel({
   onSelect: (holding: ClassifiedHolding) => void
 }) {
   const [open, setOpen] = useState(defaultOpen)
-  const scrollable = items.length > 2
+  const scrollable = items.length > 3
 
   return (
     <View
       style={{
-        backgroundColor: '#0E1525',
-        borderRadius: 20,
+        backgroundColor: '#16181C',
+        borderRadius: 14,
         borderWidth: 1,
-        borderColor: '#1E293B',
+        borderColor: '#24272E',
         overflow: 'hidden',
       }}
     >
-      {/* Panel header */}
+      {/* Header row */}
       <Pressable
         onPress={() => setOpen((prev) => !prev)}
         style={{
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
-          paddingHorizontal: 15,
+          paddingHorizontal: 14,
           paddingVertical: 13,
-          backgroundColor: '#111827',
+          borderBottomWidth: open ? 1 : 0,
+          borderBottomColor: '#24272E',
         }}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
-          <View style={{ width: 8, height: 8, borderRadius: 99, backgroundColor: accent }} />
-          <Text style={{ color: '#F8FAFC', fontSize: 14, fontWeight: '800' }}>{title}</Text>
-          <View
-            style={{
-              paddingHorizontal: 8,
-              paddingVertical: 2,
-              borderRadius: 999,
-              backgroundColor: '#1E293B',
-            }}
-          >
-            <Text style={{ color: accent, fontSize: 11, fontWeight: '800' }}>{badge}</Text>
-          </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ width: 7, height: 7, borderRadius: 99, backgroundColor: accent }} />
+          <Text style={{ color: '#F4F4F5', fontSize: 14, fontWeight: '600' }}>{title}</Text>
+          <Text style={{ color: '#71717A', fontSize: 13, fontVariant: ['tabular-nums'] }}>{items.length}</Text>
         </View>
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          {open && scrollable && (
-            <Text style={{ color: '#64748B', fontSize: 10, fontWeight: '600' }}>Scroll</Text>
-          )}
-          <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={17} color="#94A3B8" />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text style={{ color: '#A1A1AA', fontSize: 13, fontWeight: '500', fontVariant: ['tabular-nums'] }}>
+            {summary}
+          </Text>
+          <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={15} color="#71717A" />
         </View>
       </Pressable>
 
-      {/* Bounded-height scrollable container */}
+      {/* Bounded-height scrollable ledger */}
       {open && (
-        <View style={{ padding: 12 }}>
+        <View>
           {items.length === 0 ? (
-            <Text style={{ color: '#64748B', fontSize: 12, paddingVertical: 8, paddingHorizontal: 4 }}>{emptyText}</Text>
+            <Text style={{ color: '#71717A', fontSize: 13, paddingHorizontal: 14, paddingVertical: 14 }}>
+              {emptyText}
+            </Text>
           ) : (
-            <ScrollView
-              nestedScrollEnabled
-              showsVerticalScrollIndicator
-              indicatorStyle="white"
-              style={{ maxHeight }}
-              contentContainerStyle={{ gap: 10, paddingBottom: 4 }}
-            >
-              {items.map((holding) => (
-                <HoldingCard key={holding.mint} holding={holding} onPress={() => onSelect(holding)} />
-              ))}
-            </ScrollView>
+            <>
+              <ScrollView
+                nestedScrollEnabled
+                showsVerticalScrollIndicator
+                indicatorStyle="white"
+                style={{ maxHeight }}
+              >
+                {items.map((holding, idx) => (
+                  <HoldingCard
+                    key={holding.mint}
+                    holding={holding}
+                    isLast={idx === items.length - 1}
+                    onPress={() => onSelect(holding)}
+                  />
+                ))}
+              </ScrollView>
+              {scrollable && (
+                <View
+                  style={{
+                    borderTopWidth: 1,
+                    borderTopColor: '#24272E',
+                    paddingVertical: 7,
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text style={{ color: '#71717A', fontSize: 11 }}>Scroll to see all {items.length} items</Text>
+                </View>
+              )}
+            </>
           )}
         </View>
       )}

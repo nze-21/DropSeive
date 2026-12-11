@@ -15,6 +15,8 @@ export function CategoryPanel({
   defaultOpen = true,
   onSelect,
   onWatchForLaunch,
+  footerActionLabel,
+  onFooterAction,
 }: {
   title: string
   summary: string
@@ -25,6 +27,8 @@ export function CategoryPanel({
   defaultOpen?: boolean
   onSelect: (holding: ClassifiedHolding) => void
   onWatchForLaunch?: (mint: string) => void
+  footerActionLabel?: string
+  onFooterAction?: () => void
 }) {
   const [open, setOpen] = useState(defaultOpen)
   const scrollable = items.length > 3
@@ -98,6 +102,32 @@ export function CategoryPanel({
                   }}
                 >
                   <Text style={{ color: TOKENS.inkMuted, fontSize: 11 }}>Scroll to view all {items.length} items</Text>
+                </View>
+              )}
+              {footerActionLabel && onFooterAction && (
+                <View
+                  style={{
+                    borderTopWidth: 1,
+                    borderTopColor: TOKENS.border,
+                    padding: 12,
+                    backgroundColor: TOKENS.surfacePressed,
+                  }}
+                >
+                  <Pressable
+                    onPress={onFooterAction}
+                    style={({ pressed }) => ({
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: TOKENS.accent,
+                      borderRadius: 12,
+                      paddingVertical: 11,
+                      opacity: pressed ? 0.88 : 1,
+                    })}
+                  >
+                    <Text style={{ color: TOKENS.accentInk, fontSize: 13, fontWeight: '700' }}>
+                      {footerActionLabel}
+                    </Text>
+                  </Pressable>
                 </View>
               )}
             </>

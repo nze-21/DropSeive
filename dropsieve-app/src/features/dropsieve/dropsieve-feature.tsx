@@ -4,7 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { CoinGeckoClient } from '@/lib/coingecko/client'
 import { getProxyBaseUrl } from '@/lib/config'
-import { DEMO_HOLDINGS, DEMO_NOTE } from '@/lib/demo/seed'
+import { DEMO_HOLDINGS, DEMO_NOTE, DEMO_PNL, DEMO_TRADES, DEMO_TRANSFERS } from '@/lib/demo/seed'
 import { registerBackgroundCheck, scheduleBackgroundNotifications } from '@/lib/notifications/background'
 import {
   loadMintSet,
@@ -15,13 +15,14 @@ import {
 } from '@/lib/notifications/storage'
 import { formatCompactUsd, formatSol, formatTokenAmount } from '@/lib/sieve/format'
 import { findNewRealDrops, mintSet, sieveHoldings } from '@/lib/sieve/sieve'
-import type { ClassifiedHolding, Holding, SieveResult } from '@/lib/sieve/types'
+import type { ClassifiedHolding, Holding, PnlSummary, SieveResult, Trade, Transfer } from '@/lib/sieve/types'
 import { SWEEP_TARGETS, type SweepTarget } from '@/lib/solana/constants'
-import { signAndSendCloseAccount } from '@/lib/solana/close-account'
+import { signAndSendCloseAccount, signAndSendCloseAllAccounts } from '@/lib/solana/close-account'
 import { fetchSwapQuote, signAndSendSwap, type SwapQuote } from '@/lib/solana/swap'
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
+import { ActivityPnlView } from './ui/activity-pnl-view'
 import { CategoryPanel } from './ui/category-panel'
 import { LandingView } from './ui/landing-view'
 import { TOKENS } from './ui/tokens'
@@ -33,6 +34,8 @@ const SCAN_STAGES = [
 ] as const
 
 type Mode = 'live' | 'demo'
+type ViewTab = 'holdings' | 'activity'
+type BatchModalMode = 'sweep-all' | 'close-all' | null
 
 interface ToastBanner {
   title: string
@@ -152,8 +155,15 @@ export function DropSieveFeature() {
   const { account, connect, disconnect, signTransactions } = useMobileWallet()
   const { client, cluster } = useAppCluster()
   const [mode, setMode] = useState<Mode>('demo')
+  const [viewTab, setViewTab] = useState<ViewTab>('holdings')
   const [entered, setEntered] = useState(false)
   const [result, setResult] = useState<SieveResult | null>(null)
+  const [pnl, setPnl] = useState<PnlSummary | null>(null)
+  const [transfers, setTransfers] = useState<Transfer[]>([])
+  const [trades, setTrades] = useState<Trade[]>([])
+  const [batchModal, setBatchModal] = useState<BatchModalMode>(null)
+  const [batchStatus, setBatchStatus] = useState<string | null>(null)
+  const [batchError, setBatchError] = useState<string | null>(null)
   const [scanning, setScanning] = useState(false)
   const [scanStage, setScanStage] = useState(0)
   const [connecting, setConnecting] = useState(false)
@@ -280,6 +290,9 @@ export function DropSieveFeature() {
           seenRef.current = mintSet(demoResult.real)
           saveMintSet(SEEN_MINTS_KEY, seenRef.current)
           setResult(demoResult)
+          setPnl(DEMO_PNL)
+          setTransfers(DEMO_TRANSFERS)
+          setTrades(DEMO_TRADES)
           return
         }
         const cg = CoinGeckoClient.fromEnv()
@@ -288,6 +301,11 @@ export function DropSieveFeature() {
         }
         if (!account) throw new Error('Connect a wallet first.')
         const holdings = await cg.getBalances(account.address)
+        const [pnlRes, transfersRes, tradesRes] = await Promise.allSettled([
+          cg.getPnl(account.address),
+          cg.getTransfers(account.address),
+          cg.getTrades(account.address),
+        ])
         rawHoldingsRef.current = holdings
         const scanned = sieveHoldings(holdings, undefined, watchedMints)
         const newDrops = findNewRealDrops(seenRef.current, scanned)
@@ -300,6 +318,9 @@ export function DropSieveFeature() {
         seenRef.current = mintSet(scanned.real)
         saveMintSet(SEEN_MINTS_KEY, seenRef.current)
         setResult(scanned)
+        setPnl(pnlRes.status === 'fulfilled' ? pnlRes.value : null)
+        setTransfers(transfersRes.status === 'fulfilled' ? transfersRes.value : [])
+        setTrades(tradesRes.status === 'fulfilled' ? tradesRes.value : [])
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Scan failed.')
       } finally {
@@ -422,6 +443,92 @@ export function DropSieveFeature() {
       setBusy(false)
     }
   }, [account, client, mode, selected, signTransactions])
+
+  const sweepAllReal = useCallback(async () => {
+    if (!result || result.real.length === 0) return
+    setBatchError(null)
+    setBatchStatus(null)
+    const eligible = result.real.filter((h) => h.mint !== SWEEP_TARGETS[sweepTarget].mint)
+    if (eligible.length === 0) {
+      setBatchError(`All real holdings are already ${sweepTarget}. Pick a different target.`)
+      return
+    }
+    if (mode === 'demo') {
+      const totalUsd = eligible.reduce((sum, h) => sum + h.usdValue, 0)
+      setBatchStatus(
+        `Demo batch sweep simulated — no transaction sent. Live, this quotes and swaps ${eligible.length} real holding${eligible.length === 1 ? '' : 's'} (${formatCompactUsd(totalUsd)}) into ${sweepTarget} via Jupiter, signed in your wallet.`,
+      )
+      return
+    }
+    if (!account || !proxyUrl) {
+      setBatchError('Connect a wallet with a live proxy configured first.')
+      return
+    }
+    setBusy(true)
+    const outcomes: string[] = []
+    try {
+      for (const holding of eligible) {
+        const amount =
+          holding.balanceRaw && /^\d+$/.test(holding.balanceRaw) && Number(holding.balanceRaw) > 0
+            ? holding.balanceRaw
+            : String(Math.floor(holding.balanceUi * 10 ** holding.decimals))
+        try {
+          const q = await fetchSwapQuote({
+            proxyBaseUrl: proxyUrl,
+            inputMint: holding.mint,
+            outputMint: SWEEP_TARGETS[sweepTarget].mint,
+            amount,
+          })
+          const res = await signAndSendSwap({
+            proxyBaseUrl: proxyUrl,
+            quote: q,
+            userPublicKey: account.address,
+            client,
+            signTransactions,
+            account,
+          })
+          outcomes.push(`${holding.symbol}: swept (${res.signature.slice(0, 10)}…)`)
+        } catch (err) {
+          outcomes.push(`${holding.symbol}: ${err instanceof Error ? err.message : 'failed'}`)
+        }
+      }
+      setBatchStatus(outcomes.join('\n'))
+    } finally {
+      setBusy(false)
+    }
+  }, [account, client, mode, proxyUrl, result, signTransactions, sweepTarget])
+
+  const closeAllDead = useCallback(async () => {
+    if (!result || result.dead.length === 0) return
+    setBatchError(null)
+    setBatchStatus(null)
+    if (mode === 'demo') {
+      setBatchStatus(
+        `Demo batch close simulated — no transaction sent. Live, this closes all ${result.dead.length} empty token accounts in a batched SPL Token transaction and returns ~${formatSol(result.deadRentSolTotal)} of rent.`,
+      )
+      return
+    }
+    if (!account) {
+      setBatchError('Connect a wallet first.')
+      return
+    }
+    setBusy(true)
+    try {
+      const res = await signAndSendCloseAllAccounts({
+        client,
+        account,
+        signTransactions,
+        holdings: result.dead.map((h) => ({ mint: h.mint, tokenAccount: h.tokenAccount })),
+      })
+      setBatchStatus(
+        `Closed ${res.closedCount} empty accounts. Reclaimed ~${formatSol(result.deadRentSolTotal)}.\n${res.explorerUrls.join('\n')}`,
+      )
+    } catch (err) {
+      setBatchError(err instanceof Error ? err.message : 'Batch close failed.')
+    } finally {
+      setBusy(false)
+    }
+  }, [account, client, mode, result, signTransactions])
 
   const outputDecimals = SWEEP_TARGETS[sweepTarget].decimals
   const formattedQuoteOut = quote ? formatTokenAmount(Number(quote.outAmount) / 10 ** outputDecimals) : null
@@ -720,8 +827,59 @@ export function DropSieveFeature() {
       {/* Active scanning ledger */}
       {scanning && <ScanningLedger stageIndex={scanStage} />}
 
-      {/* Bounded-height scrollable category panels: Real -> Pending -> Spam -> Dead */}
+      {/* View Switcher: Holdings | Activity & PnL */}
       {!scanning && result && (
+        <View
+          style={{
+            flexDirection: 'row',
+            backgroundColor: TOKENS.surface,
+            borderRadius: 14,
+            padding: 4,
+            borderWidth: 1,
+            borderColor: TOKENS.border,
+          }}
+        >
+          {(
+            [
+              { id: 'holdings', label: 'Holdings' },
+              { id: 'activity', label: 'Activity & PnL' },
+            ] as const
+          ).map((tab) => {
+            const active = viewTab === tab.id
+            return (
+              <Pressable
+                key={tab.id}
+                onPress={() => setViewTab(tab.id)}
+                style={{
+                  flex: 1,
+                  alignItems: 'center',
+                  paddingVertical: 9,
+                  borderRadius: 10,
+                  backgroundColor: active ? TOKENS.surfaceTint : 'transparent',
+                }}
+              >
+                <Text
+                  style={{
+                    color: active ? TOKENS.accent : TOKENS.inkSecondary,
+                    fontSize: 13,
+                    fontWeight: '700',
+                  }}
+                >
+                  {tab.label}
+                </Text>
+              </Pressable>
+            )
+          })}
+        </View>
+      )}
+
+      {/* Activity & PnL view */}
+      {!scanning && result && viewTab === 'activity' && (
+        <ActivityPnlView pnl={pnl} transfers={transfers} trades={trades} isDemo={mode === 'demo'} />
+      )}
+
+      {/* Bounded-height scrollable category panels: Real -> Pending -> Spam -> Dead */}
+      {!scanning && result && viewTab === 'holdings' && (
         <View style={{ gap: 14 }}>
           <CategoryPanel
             title="Real holdings"
@@ -732,6 +890,16 @@ export function DropSieveFeature() {
             maxHeight={320}
             defaultOpen
             onSelect={openHolding}
+            footerActionLabel={
+              result.real.length > 0
+                ? `Sweep all real (${result.real.length}) · ${formatCompactUsd(result.realUsdTotal)}`
+                : undefined
+            }
+            onFooterAction={() => {
+              setBatchError(null)
+              setBatchStatus(null)
+              setBatchModal('sweep-all')
+            }}
           />
           <CategoryPanel
             title="Pending"
@@ -763,6 +931,16 @@ export function DropSieveFeature() {
             maxHeight={240}
             defaultOpen
             onSelect={openHolding}
+            footerActionLabel={
+              result.dead.length > 0
+                ? `Close all dead (${result.dead.length}) · +${formatSol(result.deadRentSolTotal)}`
+                : undefined
+            }
+            onFooterAction={() => {
+              setBatchError(null)
+              setBatchStatus(null)
+              setBatchModal('close-all')
+            }}
           />
         </View>
       )}
@@ -1092,6 +1270,170 @@ export function DropSieveFeature() {
                 </View>
               )}
             </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Batch Sweep All Real / Close All Dead Modal */}
+      <Modal visible={batchModal !== null} transparent animationType="slide" onRequestClose={() => setBatchModal(null)}>
+        <Pressable
+          onPress={() => setBatchModal(null)}
+          style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: TOKENS.backdrop }}
+        >
+          <Pressable
+            onPress={(e) => e.stopPropagation()}
+            style={{
+              backgroundColor: TOKENS.surface,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              borderTopWidth: 1,
+              borderColor: TOKENS.border,
+              paddingHorizontal: 20,
+              paddingTop: 12,
+              paddingBottom: 32,
+              gap: 16,
+            }}
+          >
+            <View
+              style={{
+                width: 38,
+                height: 4,
+                borderRadius: 99,
+                backgroundColor: TOKENS.border,
+                alignSelf: 'center',
+              }}
+            />
+
+            {batchModal === 'sweep-all' && result && (
+              <View style={{ gap: 14 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Text style={{ color: TOKENS.ink, fontSize: 19, fontWeight: '700' }}>
+                    Sweep all real ({result.real.length})
+                  </Text>
+                  <Pressable onPress={() => setBatchModal(null)} hitSlop={8}>
+                    <Ionicons name="close" size={20} color={TOKENS.inkMuted} />
+                  </Pressable>
+                </View>
+
+                <Text style={{ color: TOKENS.inkSecondary, fontSize: 13, lineHeight: 19 }}>
+                  Total real value: {formatCompactUsd(result.realUsdTotal)}. Pick a target token to sweep all eligible
+                  real holdings via Jupiter.
+                </Text>
+
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  {(['SOL', 'USDC', 'SKR'] as const).map((target) => {
+                    const active = sweepTarget === target
+                    return (
+                      <Pressable
+                        key={target}
+                        onPress={() => {
+                          setSweepTarget(target)
+                          setBatchError(null)
+                          setBatchStatus(null)
+                        }}
+                        style={{
+                          flex: 1,
+                          alignItems: 'center',
+                          paddingVertical: 11,
+                          borderRadius: 12,
+                          borderWidth: 1,
+                          borderColor: active ? TOKENS.accent : TOKENS.border,
+                          backgroundColor: active ? TOKENS.accentSoft : TOKENS.surfaceMuted,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            color: active ? TOKENS.accent : TOKENS.inkSecondary,
+                            fontSize: 13,
+                            fontWeight: '700',
+                          }}
+                        >
+                          {target}
+                        </Text>
+                      </Pressable>
+                    )
+                  })}
+                </View>
+
+                <Pressable
+                  onPress={sweepAllReal}
+                  disabled={busy}
+                  style={({ pressed }) => ({
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                    backgroundColor: TOKENS.accent,
+                    borderRadius: 14,
+                    paddingVertical: 14,
+                    opacity: busy ? 0.7 : pressed ? 0.88 : 1,
+                  })}
+                >
+                  {busy && <ActivityIndicator size="small" color={TOKENS.accentInk} />}
+                  <Text style={{ color: TOKENS.accentInk, fontSize: 15, fontWeight: '700' }}>
+                    {busy
+                      ? 'Sweeping…'
+                      : mode === 'demo'
+                        ? `Simulate sweep all into ${sweepTarget} (demo)`
+                        : `Sweep all into ${sweepTarget}`}
+                  </Text>
+                </Pressable>
+              </View>
+            )}
+
+            {batchModal === 'close-all' && result && (
+              <View style={{ gap: 14 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Text style={{ color: TOKENS.ink, fontSize: 19, fontWeight: '700' }}>
+                    Close all dead ({result.dead.length})
+                  </Text>
+                  <Pressable onPress={() => setBatchModal(null)} hitSlop={8}>
+                    <Ionicons name="close" size={20} color={TOKENS.inkMuted} />
+                  </Pressable>
+                </View>
+
+                <Text style={{ color: TOKENS.inkSecondary, fontSize: 13, lineHeight: 19 }}>
+                  Closing all {result.dead.length} empty zero-balance SPL token accounts reclaims about{' '}
+                  {formatSol(result.deadRentSolTotal)} of rent directly to your wallet (batched up to 10 accounts per
+                  transaction).
+                </Text>
+
+                <Pressable
+                  onPress={closeAllDead}
+                  disabled={busy}
+                  style={({ pressed }) => ({
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                    backgroundColor: TOKENS.accent,
+                    borderRadius: 14,
+                    paddingVertical: 14,
+                    opacity: busy ? 0.7 : pressed ? 0.88 : 1,
+                  })}
+                >
+                  {busy && <ActivityIndicator size="small" color={TOKENS.accentInk} />}
+                  <Text style={{ color: TOKENS.accentInk, fontSize: 15, fontWeight: '700' }}>
+                    {busy
+                      ? 'Waiting for wallet…'
+                      : mode === 'demo'
+                        ? `Simulate close all (+${formatSol(result.deadRentSolTotal)})`
+                        : `Close all ${result.dead.length} accounts (+${formatSol(result.deadRentSolTotal)})`}
+                  </Text>
+                </Pressable>
+              </View>
+            )}
+
+            {batchError && <Text style={{ color: TOKENS.loss, fontSize: 12, lineHeight: 17 }}>{batchError}</Text>}
+            {batchStatus && (
+              <View style={{ backgroundColor: TOKENS.gainSoft, borderRadius: 12, padding: 12 }}>
+                <Text style={{ color: TOKENS.gain, fontSize: 12, lineHeight: 18, fontWeight: '600' }}>
+                  {batchStatus}
+                </Text>
+              </View>
+            )}
+
+            <Text style={{ color: TOKENS.inkMuted, fontSize: 11 }}>Data by CoinGecko</Text>
           </Pressable>
         </Pressable>
       </Modal>

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { resolveCloseableTokenAccount } from './close-account'
+import { chunkCloseAccounts, resolveCloseableTokenAccount } from './close-account'
 import type { SolanaClient } from '@/features/cluster/data-access/create-solana-client'
 
 const OWNER = '86xCnPeV69n6t3DnyGvkKobf9FdN2H9oiVDdaMpo2MMY'
@@ -48,5 +48,16 @@ describe('resolveCloseableTokenAccount', () => {
     await expect(
       resolveCloseableTokenAccount({ client, owner: OWNER, mint: MINT, tokenAccount: null }),
     ).rejects.toThrow('No closeable empty token account found on-chain for this mint.')
+  })
+})
+
+describe('chunkCloseAccounts', () => {
+  it('splits large dead-account lists into 10-account transaction batches', () => {
+    const items = Array.from({ length: 23 }, (_, i) => `Acct${i}`)
+    const batches = chunkCloseAccounts(items, 10)
+    expect(batches).toHaveLength(3)
+    expect(batches[0]).toHaveLength(10)
+    expect(batches[1]).toHaveLength(10)
+    expect(batches[2]).toHaveLength(3)
   })
 })

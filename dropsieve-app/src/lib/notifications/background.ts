@@ -13,24 +13,27 @@ export const LAST_SCAN_MINTS_KEY = 'dropsieve:last-scan-mints'
 export interface BackgroundCheckDeps {
   client: CoinGeckoClient
   address: string
-  /** Mints seen in the previous scan. */
+  /** Real mints already notified in previous scans. */
   previousMints: ReadonlySet<string>
+  /** Optional mints explicitly watched for launch by the user. */
+  watchedMints?: ReadonlySet<string>
   notify: (draft: { title: string; body: string; mint: string }) => Promise<void>
 }
 
 /**
  * One background check. Pure apart from the injected client and notify
- * callback, so it can be tested without a phone. Returns the mint set to
- * store for the next scan.
+ * callback, so it can be tested without a phone. Re-evaluates Pending and
+ * watched holdings every 15 minutes; returns only the real mint set so a
+ * Pending holding that later passes the sieve flips to Real and notifies.
  */
 export async function runBackgroundCheck(deps: BackgroundCheckDeps): Promise<Set<string>> {
   const holdings = await deps.client.getBalances(deps.address)
-  const result = sieveHoldings(holdings)
+  const result = sieveHoldings(holdings, undefined, deps.watchedMints)
   const newDrops = findNewRealDrops(deps.previousMints, result)
   for (const draft of draftRealDropNotifications(newDrops)) {
     await deps.notify(draft)
   }
-  return mintSet(holdings)
+  return mintSet(result.real)
 }
 
 export async function scheduleBackgroundNotifications(): Promise<void> {
@@ -50,15 +53,18 @@ export function defineBackgroundTask(
   loadClientAndAddress: () => Promise<{ client: CoinGeckoClient; address: string } | null>,
   loadPreviousMints: () => Promise<Set<string>>,
   saveMints: (mints: Set<string>) => Promise<void>,
+  loadWatchedMints?: () => Promise<Set<string>>,
 ): void {
   TaskManager.defineTask(DROPSIEVE_BACKGROUND_TASK, async () => {
     try {
       const loaded = await loadClientAndAddress()
       if (!loaded) return BackgroundFetch.BackgroundFetchResult.NoData
       const previous = await loadPreviousMints()
+      const watchedMints = loadWatchedMints ? await loadWatchedMints() : undefined
       const next = await runBackgroundCheck({
         ...loaded,
         previousMints: previous,
+        watchedMints,
         notify: async (draft) => {
           await Notifications.scheduleNotificationAsync({
             content: { title: draft.title, body: draft.body, data: { mint: draft.mint } },

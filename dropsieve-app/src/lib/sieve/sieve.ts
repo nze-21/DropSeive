@@ -14,7 +14,7 @@ function isFiniteNumber(value: unknown): value is number {
  * Missing liquidity data never counts as real. It is treated as spam with
  * the reason stated, because the app cannot prove the token is liquid.
  */
-export function classifyHolding(holding: Holding): ClassifiedHolding {
+export function classifyHolding(holding: Holding, watchedMints?: ReadonlySet<string>): ClassifiedHolding {
   const usdValue = isFiniteNumber(holding.usdValue) ? holding.usdValue : 0
   const liquidity = holding.liquidityUsd
   const balance = isFiniteNumber(holding.balanceUi) ? holding.balanceUi : 0
@@ -28,20 +28,30 @@ export function classifyHolding(holding: Holding): ClassifiedHolding {
     }
   }
 
+  if (isFiniteNumber(liquidity) && usdValue > SIEVE.realMinUsdValue && liquidity > SIEVE.realMinLiquidityUsd) {
+    return {
+      ...holding,
+      kind: 'real',
+      reason: `Worth ${formatCompactUsd(usdValue)} with ${formatCompactUsd(liquidity)} of pool liquidity.`,
+      rentSol: 0,
+    }
+  }
+
+  const hasNoMarket = !isFiniteNumber(liquidity) && (!isFiniteNumber(holding.priceUsd) || usdValue === 0)
+  if (hasNoMarket || watchedMints?.has(holding.mint)) {
+    return {
+      ...holding,
+      kind: 'pending',
+      reason: 'No market yet — cannot verify value or liquidity.',
+      rentSol: 0,
+    }
+  }
+
   if (!isFiniteNumber(liquidity)) {
     return {
       ...holding,
       kind: 'spam',
       reason: 'CoinGecko returned no liquidity for this token, so it cannot be shown to be liquid.',
-      rentSol: 0,
-    }
-  }
-
-  if (usdValue > SIEVE.realMinUsdValue && liquidity > SIEVE.realMinLiquidityUsd) {
-    return {
-      ...holding,
-      kind: 'real',
-      reason: `Worth ${formatCompactUsd(usdValue)} with ${formatCompactUsd(liquidity)} of pool liquidity.`,
       rentSol: 0,
     }
   }
@@ -63,13 +73,19 @@ export function classifyHolding(holding: Holding): ClassifiedHolding {
   }
 }
 
-export function sieveHoldings(holdings: Holding[], scannedAt = new Date().toISOString()): SieveResult {
-  const classified = holdings.map(classifyHolding)
+export function sieveHoldings(
+  holdings: Holding[],
+  scannedAt = new Date().toISOString(),
+  watchedMints?: ReadonlySet<string>,
+): SieveResult {
+  const classified = holdings.map((h) => classifyHolding(h, watchedMints))
   const real = classified.filter((h) => h.kind === 'real')
+  const pending = classified.filter((h) => h.kind === 'pending')
   const spam = classified.filter((h) => h.kind === 'spam')
   const dead = classified.filter((h) => h.kind === 'dead')
   return {
     real,
+    pending,
     spam,
     dead,
     realUsdTotal: real.reduce((sum, h) => sum + h.usdValue, 0),

@@ -1,4 +1,4 @@
-export type HoldingKind = 'real' | 'spam' | 'dead'
+export type HoldingKind = 'real' | 'pending' | 'spam' | 'dead'
 
 export interface Holding {
   /** Token mint address. */
@@ -32,6 +32,7 @@ export interface ClassifiedHolding extends Holding {
 
 export interface SieveResult {
   real: ClassifiedHolding[]
+  pending: ClassifiedHolding[]
   spam: ClassifiedHolding[]
   dead: ClassifiedHolding[]
   /** Total USD value of real holdings. */

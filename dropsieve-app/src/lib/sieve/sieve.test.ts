@@ -51,17 +51,39 @@ describe('classifyHolding', () => {
   it('gives a dead holding no rent when it is not dead', () => {
     expect(classifyHolding(holding()).rentSol).toBe(0)
   })
+  it('marks a holding with no price and no liquidity as pending', () => {
+    const res = classifyHolding(holding({ usdValue: 0, priceUsd: null, liquidityUsd: null }))
+    expect(res.kind).toBe('pending')
+    expect(res.reason).toBe('No market yet — cannot verify value or liquidity.')
+    expect(res.rentSol).toBe(0)
+  })
+  it('moves a watched holding into pending until it passes the real sieve', () => {
+    const watched = new Set(['WatchMint11111111111111111111111111111111111'])
+    const stillPending = classifyHolding(
+      holding({ mint: 'WatchMint11111111111111111111111111111111111', usdValue: 1, liquidityUsd: 200 }),
+      watched,
+    )
+    expect(stillPending.kind).toBe('pending')
+
+    const launched = classifyHolding(
+      holding({ mint: 'WatchMint11111111111111111111111111111111111', usdValue: 25, liquidityUsd: 50_000 }),
+      watched,
+    )
+    expect(launched.kind).toBe('real')
+  })
 })
 
 describe('sieveHoldings', () => {
-  it('splits real, spam, and dead and totals real value and dead rent', () => {
+  it('splits real, pending, spam, and dead and totals real value and dead rent', () => {
     const result = sieveHoldings([
       holding({ mint: 'A', usdValue: 50, liquidityUsd: 100_000 }),
+      holding({ mint: 'P', usdValue: 0, priceUsd: null, liquidityUsd: null }),
       holding({ mint: 'B', usdValue: 0.02, liquidityUsd: 12 }),
       holding({ mint: 'C', balanceUi: 0, balanceRaw: '0', usdValue: 0, liquidityUsd: 0 }),
       holding({ mint: 'D', balanceUi: 0, balanceRaw: '0', usdValue: 0, liquidityUsd: 0 }),
     ])
     expect(result.real).toHaveLength(1)
+    expect(result.pending).toHaveLength(1)
     expect(result.spam).toHaveLength(1)
     expect(result.dead).toHaveLength(2)
     expect(result.realUsdTotal).toBe(50)
@@ -70,6 +92,7 @@ describe('sieveHoldings', () => {
   it('returns empty groups for an empty wallet', () => {
     const result = sieveHoldings([])
     expect(result.real).toHaveLength(0)
+    expect(result.pending).toHaveLength(0)
     expect(result.realUsdTotal).toBe(0)
     expect(result.deadRentSolTotal).toBe(0)
   })
@@ -84,9 +107,22 @@ describe('findNewRealDrops', () => {
     const result = sieveHoldings([holding({ mint: 'A' })])
     expect(findNewRealDrops(new Set(['A']), result)).toHaveLength(0)
   })
-  it('never returns spam as a new drop', () => {
-    const result = sieveHoldings([holding({ mint: 'B', usdValue: 0.01, liquidityUsd: 1 })])
+  it('never returns spam or pending as a new drop', () => {
+    const result = sieveHoldings([
+      holding({ mint: 'B', usdValue: 0.01, liquidityUsd: 1 }),
+      holding({ mint: 'P', usdValue: 0, priceUsd: null, liquidityUsd: null }),
+    ])
     expect(findNewRealDrops(new Set(), result)).toHaveLength(0)
+  })
+  it('notifies when a pending holding flips to real on a later scan', () => {
+    const firstScan = sieveHoldings([holding({ mint: 'LAUNCH', usdValue: 0, priceUsd: null, liquidityUsd: null })])
+    expect(firstScan.pending).toHaveLength(1)
+    expect(findNewRealDrops(new Set(), firstScan)).toHaveLength(0)
+
+    const seenRealMints = mintSet(firstScan.real)
+    const secondScan = sieveHoldings([holding({ mint: 'LAUNCH', usdValue: 32, liquidityUsd: 85_000 })])
+    expect(secondScan.real).toHaveLength(1)
+    expect(findNewRealDrops(seenRealMints, secondScan).map((h) => h.mint)).toEqual(['LAUNCH'])
   })
 })
 

@@ -64,10 +64,12 @@ export function HoldingCard({
   holding,
   isLast = false,
   onPress,
+  onWatchForLaunch,
 }: {
   holding: ClassifiedHolding
   isLast?: boolean
   onPress: () => void
+  onWatchForLaunch?: (mint: string) => void
 }) {
   const pct = holding.priceChange24hPct ?? null
   const hasPct = pct !== null && Number.isFinite(pct)
@@ -215,22 +217,60 @@ export function HoldingCard({
         </View>
       )}
 
-      {/* Spam reason + 24h change when present */}
-      {holding.kind === 'spam' && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-          <Text style={{ color: TOKENS.inkSecondary, fontSize: 12, flex: 1 }} numberOfLines={1}>
+      {/* Pending row — never notifies, cannot be swept or closed */}
+      {holding.kind === 'pending' && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+          <Text style={{ color: TOKENS.inkSecondary, fontSize: 12, flex: 1 }}>
             {holding.reason}
           </Text>
-          <Text
+          <View
             style={{
-              color: hasPct ? (isGain ? TOKENS.gain : TOKENS.loss) : TOKENS.inkMuted,
-              fontSize: 12,
-              fontWeight: '600',
-              fontVariant: ['tabular-nums'],
+              backgroundColor: TOKENS.surfaceMuted,
+              paddingHorizontal: 10,
+              paddingVertical: 5,
+              borderRadius: 8,
             }}
           >
-            {formatChangePct(pct)}
-          </Text>
+            <Text style={{ color: TOKENS.inkSecondary, fontSize: 11, fontWeight: '600' }}>Watching</Text>
+          </View>
+        </View>
+      )}
+
+      {/* Spam reason + Watch for launch + 24h change when present */}
+      {holding.kind === 'spam' && (
+        <View style={{ gap: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <Text style={{ color: TOKENS.inkSecondary, fontSize: 12, flex: 1 }} numberOfLines={1}>
+              {holding.reason}
+            </Text>
+            <Text
+              style={{
+                color: hasPct ? (isGain ? TOKENS.gain : TOKENS.loss) : TOKENS.inkMuted,
+                fontSize: 12,
+                fontWeight: '600',
+                fontVariant: ['tabular-nums'],
+              }}
+            >
+              {formatChangePct(pct)}
+            </Text>
+          </View>
+          {onWatchForLaunch && (
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
+              <Pressable
+                onPress={() => onWatchForLaunch(holding.mint)}
+                style={{
+                  backgroundColor: TOKENS.surfaceMuted,
+                  borderWidth: 1,
+                  borderColor: TOKENS.border,
+                  paddingHorizontal: 11,
+                  paddingVertical: 6,
+                  borderRadius: 9,
+                }}
+              >
+                <Text style={{ color: TOKENS.ink, fontSize: 12, fontWeight: '600' }}>Watch for launch</Text>
+              </Pressable>
+            </View>
+          )}
         </View>
       )}
 

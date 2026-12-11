@@ -13,7 +13,7 @@ import {
 } from '@/lib/notifications/background'
 import { formatCompactUsd, formatSol, formatTokenAmount } from '@/lib/sieve/format'
 import { findNewRealDrops, mintSet, sieveHoldings } from '@/lib/sieve/sieve'
-import type { ClassifiedHolding, SieveResult } from '@/lib/sieve/types'
+import type { ClassifiedHolding, Holding, SieveResult } from '@/lib/sieve/types'
 import { SWEEP_TARGETS, type SweepTarget } from '@/lib/solana/constants'
 import { signAndSendCloseAccount } from '@/lib/solana/close-account'
 import { fetchSwapQuote, signAndSendSwap, type SwapQuote } from '@/lib/solana/swap'
@@ -26,23 +26,24 @@ import { TOKENS } from './ui/tokens'
 
 const storage = createMMKV({ id: 'dropsieve' })
 const SEEN_MINTS_KEY = 'dropsieve:seen-mints'
+const WATCHED_MINTS_KEY = 'dropsieve:watched-mints'
 
 const SCAN_STAGES = [
   'Reading wallet balances from CoinGecko…',
   'Checking 24h prices and pool liquidity above $10K…',
-  'Sorting real drops, spam, and dead accounts…',
+  'Sorting real, pending, spam, and dead accounts…',
 ] as const
 
-function loadSeenMints(): Set<string> {
+function loadMintSet(key: string): Set<string> {
   try {
-    return new Set(JSON.parse(storage.getString(SEEN_MINTS_KEY) ?? '[]') as string[])
+    return new Set(JSON.parse(storage.getString(key) ?? '[]') as string[])
   } catch {
     return new Set()
   }
 }
 
-function saveSeenMints(mints: Set<string>): void {
-  storage.set(SEEN_MINTS_KEY, JSON.stringify([...mints]))
+function saveMintSet(key: string, mints: Set<string>): void {
+  storage.set(key, JSON.stringify([...mints]))
 }
 
 type Mode = 'live' | 'demo'
@@ -179,7 +180,9 @@ export function DropSieveFeature() {
   const [sheetStatus, setSheetStatus] = useState<string | null>(null)
   const [notificationsOn, setNotificationsOn] = useState(false)
   const [toast, setToast] = useState<ToastBanner | null>(null)
-  const seenRef = useRef<Set<string>>(loadSeenMints())
+  const [watchedMints, setWatchedMints] = useState<Set<string>>(() => loadMintSet(WATCHED_MINTS_KEY))
+  const seenRef = useRef<Set<string>>(loadMintSet(SEEN_MINTS_KEY))
+  const rawHoldingsRef = useRef<Holding[]>([])
   const [toastAnim] = useState(() => new Animated.Value(0))
   const proxyUrl = getProxyBaseUrl()
 
@@ -189,8 +192,9 @@ export function DropSieveFeature() {
         const c = CoinGeckoClient.fromEnv()
         return account && c ? { client: c, address: account.address } : null
       },
-      async () => loadSeenMints(),
-      async (mints) => saveSeenMints(mints),
+      async () => loadMintSet(SEEN_MINTS_KEY),
+      async (mints) => saveMintSet(SEEN_MINTS_KEY, mints),
+      async () => loadMintSet(WATCHED_MINTS_KEY),
     )
   }, [account])
 
@@ -243,6 +247,36 @@ export function DropSieveFeature() {
     }
   }, [connect])
 
+  const watchForLaunch = useCallback((mint: string) => {
+    setWatchedMints((prev) => {
+      const next = new Set(prev)
+      next.add(mint)
+      saveMintSet(WATCHED_MINTS_KEY, next)
+      if (rawHoldingsRef.current.length > 0) {
+        setResult(sieveHoldings(rawHoldingsRef.current, undefined, next))
+      }
+      return next
+    })
+    setSelected((curr) => (curr && curr.mint === mint ? null : curr))
+    setToast({
+      title: 'Moved to Pending',
+      body: 'Background checks re-evaluate every 15 minutes and alert you if it passes $5 + $10K liquidity.',
+    })
+  }, [])
+
+  const stopWatching = useCallback((mint: string) => {
+    setWatchedMints((prev) => {
+      const next = new Set(prev)
+      next.delete(mint)
+      saveMintSet(WATCHED_MINTS_KEY, next)
+      if (rawHoldingsRef.current.length > 0) {
+        setResult(sieveHoldings(rawHoldingsRef.current, undefined, next))
+      }
+      return next
+    })
+    setSelected(null)
+  }, [])
+
   const scan = useCallback(
     async (overrideMode?: Mode) => {
       const activeMode = overrideMode ?? mode
@@ -256,16 +290,17 @@ export function DropSieveFeature() {
       try {
         if (activeMode === 'demo') {
           await new Promise((r) => setTimeout(r, 900))
-          const demoResult = sieveHoldings(DEMO_HOLDINGS)
+          rawHoldingsRef.current = DEMO_HOLDINGS
+          const demoResult = sieveHoldings(DEMO_HOLDINGS, undefined, watchedMints)
           const firstReal = demoResult.real[0]
           if (firstReal) {
             setToast({
               title: `Demo alert: ${firstReal.symbol} (${formatCompactUsd(firstReal.usdValue)})`,
-              body: 'Passed the $5 value and $10K liquidity sieve. Spam stayed silent.',
+              body: 'Passed the $5 value and $10K liquidity sieve. Pending and spam stayed silent.',
             })
           }
-          seenRef.current = mintSet(DEMO_HOLDINGS)
-          saveSeenMints(seenRef.current)
+          seenRef.current = mintSet(demoResult.real)
+          saveMintSet(SEEN_MINTS_KEY, seenRef.current)
           setResult(demoResult)
           return
         }
@@ -275,7 +310,8 @@ export function DropSieveFeature() {
         }
         if (!account) throw new Error('Connect a wallet first.')
         const holdings = await cg.getBalances(account.address)
-        const scanned = sieveHoldings(holdings)
+        rawHoldingsRef.current = holdings
+        const scanned = sieveHoldings(holdings, undefined, watchedMints)
         const newDrops = findNewRealDrops(seenRef.current, scanned)
         if (newDrops.length > 0 && notificationsOn) {
           setToast({
@@ -283,8 +319,8 @@ export function DropSieveFeature() {
             body: 'Passed the $5 value and $10K liquidity sieve.',
           })
         }
-        seenRef.current = mintSet(holdings)
-        saveSeenMints(seenRef.current)
+        seenRef.current = mintSet(scanned.real)
+        saveMintSet(SEEN_MINTS_KEY, seenRef.current)
         setResult(scanned)
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Scan failed.')
@@ -292,7 +328,7 @@ export function DropSieveFeature() {
         setScanning(false)
       }
     },
-    [account, mode, notificationsOn],
+    [account, mode, notificationsOn, watchedMints],
   )
 
   const handleEnterDemo = useCallback(() => {
@@ -604,13 +640,19 @@ export function DropSieveFeature() {
             </Text>
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={{ color: TOKENS.inkSecondary, fontSize: 12 }}>Spam muted</Text>
+            <Text style={{ color: TOKENS.inkSecondary, fontSize: 12 }}>Pending</Text>
+            <Text style={{ color: TOKENS.ink, fontSize: 16, fontWeight: '700', marginTop: 2, fontVariant: ['tabular-nums'] }}>
+              {result ? result.pending.length : '—'}
+            </Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: TOKENS.inkSecondary, fontSize: 12 }}>Spam</Text>
             <Text style={{ color: TOKENS.warn, fontSize: 16, fontWeight: '700', marginTop: 2, fontVariant: ['tabular-nums'] }}>
               {result ? result.spam.length : '—'}
             </Text>
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={{ color: TOKENS.inkSecondary, fontSize: 12 }}>Dead accounts</Text>
+            <Text style={{ color: TOKENS.inkSecondary, fontSize: 12 }}>Dead</Text>
             <Text style={{ color: TOKENS.sky, fontSize: 16, fontWeight: '700', marginTop: 2, fontVariant: ['tabular-nums'] }}>
               {result ? result.dead.length : '—'}
             </Text>
@@ -700,7 +742,7 @@ export function DropSieveFeature() {
       {/* Active scanning ledger */}
       {scanning && <ScanningLedger stageIndex={scanStage} />}
 
-      {/* Bounded-height scrollable category panels */}
+      {/* Bounded-height scrollable category panels: Real -> Pending -> Spam -> Dead */}
       {!scanning && result && (
         <View style={{ gap: 14 }}>
           <CategoryPanel
@@ -714,13 +756,13 @@ export function DropSieveFeature() {
             onSelect={openHolding}
           />
           <CategoryPanel
-            title="Dead accounts"
-            summary={`+${formatSol(result.deadRentSolTotal)}`}
-            summaryColor={TOKENS.sky}
-            emptyText="No zero-balance token accounts found."
-            items={result.dead}
+            title="Pending"
+            summary="Watching"
+            summaryColor={TOKENS.inkSecondary}
+            emptyText="No unpriced or watched tokens waiting for a market."
+            items={result.pending}
             maxHeight={240}
-            defaultOpen
+            defaultOpen={result.pending.length > 0}
             onSelect={openHolding}
           />
           <CategoryPanel
@@ -730,7 +772,18 @@ export function DropSieveFeature() {
             emptyText="No spam tokens detected."
             items={result.spam}
             maxHeight={240}
-            defaultOpen={result.real.length === 0 && result.dead.length === 0}
+            defaultOpen={result.real.length === 0 && result.pending.length === 0 && result.dead.length === 0}
+            onSelect={openHolding}
+            onWatchForLaunch={watchForLaunch}
+          />
+          <CategoryPanel
+            title="Dead accounts"
+            summary={`+${formatSol(result.deadRentSolTotal)}`}
+            summaryColor={TOKENS.sky}
+            emptyText="No zero-balance token accounts found."
+            items={result.dead}
+            maxHeight={240}
+            defaultOpen
             onSelect={openHolding}
           />
         </View>
@@ -991,11 +1044,55 @@ export function DropSieveFeature() {
                     </View>
                   )}
 
+                  {selected.kind === 'pending' && (
+                    <View style={{ gap: 12 }}>
+                      <Text style={{ color: TOKENS.inkSecondary, fontSize: 13, lineHeight: 19 }}>
+                        No market yet — cannot verify value or liquidity. Pending holdings never send notifications and
+                        cannot be swept or closed. Background checks re-evaluate Pending every 15 minutes; when one
+                        passes $5 value and $10K liquidity it flips to Real and notifies you.
+                      </Text>
+                      {watchedMints.has(selected.mint) && (
+                        <Pressable
+                          onPress={() => stopWatching(selected.mint)}
+                          style={({ pressed }) => ({
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            backgroundColor: TOKENS.surfaceMuted,
+                            borderWidth: 1,
+                            borderColor: TOKENS.border,
+                            borderRadius: 12,
+                            paddingVertical: 12,
+                            opacity: pressed ? 0.85 : 1,
+                          })}
+                        >
+                          <Text style={{ color: TOKENS.ink, fontSize: 14, fontWeight: '600' }}>Stop watching</Text>
+                        </Pressable>
+                      )}
+                    </View>
+                  )}
+
                   {selected.kind === 'spam' && (
-                    <Text style={{ color: TOKENS.inkSecondary, fontSize: 13, lineHeight: 19 }}>
-                      DropSieve does not prove this token is a drainer. It only shows the token fails the $5 value and
-                      $10K liquidity sieve, so it stays silent and out of your notifications.
-                    </Text>
+                    <View style={{ gap: 12 }}>
+                      <Text style={{ color: TOKENS.inkSecondary, fontSize: 13, lineHeight: 19 }}>
+                        DropSieve does not prove this token is a drainer. It only shows the token fails the $5 value and
+                        $10K liquidity sieve, so it stays silent and out of your notifications.
+                      </Text>
+                      <Pressable
+                        onPress={() => watchForLaunch(selected.mint)}
+                        style={({ pressed }) => ({
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          backgroundColor: TOKENS.surfaceMuted,
+                          borderWidth: 1,
+                          borderColor: TOKENS.border,
+                          borderRadius: 12,
+                          paddingVertical: 13,
+                          opacity: pressed ? 0.85 : 1,
+                        })}
+                      >
+                        <Text style={{ color: TOKENS.ink, fontSize: 14, fontWeight: '600' }}>Watch for launch</Text>
+                      </Pressable>
+                    </View>
                   )}
 
                   {sheetError && <Text style={{ color: TOKENS.loss, fontSize: 12, lineHeight: 17 }}>{sheetError}</Text>}

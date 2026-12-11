@@ -14,6 +14,7 @@ export function CategoryPanel({
   maxHeight = 300,
   defaultOpen = true,
   onSelect,
+  onWatchForLaunch,
 }: {
   title: string
   summary: string
@@ -23,6 +24,7 @@ export function CategoryPanel({
   maxHeight?: number
   defaultOpen?: boolean
   onSelect: (holding: ClassifiedHolding) => void
+  onWatchForLaunch?: (mint: string) => void
 }) {
   const [open, setOpen] = useState(defaultOpen)
   const scrollable = items.length > 3
@@ -81,6 +83,7 @@ export function CategoryPanel({
                     holding={holding}
                     isLast={idx === items.length - 1}
                     onPress={() => onSelect(holding)}
+                    onWatchForLaunch={onWatchForLaunch}
                   />
                 ))}
               </ScrollView>

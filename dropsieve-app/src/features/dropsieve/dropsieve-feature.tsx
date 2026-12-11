@@ -2,15 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Animated, Easing, Modal, Pressable, ScrollView, Text, View } from 'react-native'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
-import { createMMKV } from 'react-native-mmkv'
 import { CoinGeckoClient } from '@/lib/coingecko/client'
 import { getProxyBaseUrl } from '@/lib/config'
 import { DEMO_HOLDINGS, DEMO_NOTE } from '@/lib/demo/seed'
+import { registerBackgroundCheck, scheduleBackgroundNotifications } from '@/lib/notifications/background'
 import {
-  defineBackgroundTask,
-  registerBackgroundCheck,
-  scheduleBackgroundNotifications,
-} from '@/lib/notifications/background'
+  loadMintSet,
+  saveMintSet,
+  saveWalletAddress,
+  SEEN_MINTS_KEY,
+  WATCHED_MINTS_KEY,
+} from '@/lib/notifications/storage'
 import { formatCompactUsd, formatSol, formatTokenAmount } from '@/lib/sieve/format'
 import { findNewRealDrops, mintSet, sieveHoldings } from '@/lib/sieve/sieve'
 import type { ClassifiedHolding, Holding, SieveResult } from '@/lib/sieve/types'
@@ -24,27 +26,11 @@ import { CategoryPanel } from './ui/category-panel'
 import { LandingView } from './ui/landing-view'
 import { TOKENS } from './ui/tokens'
 
-const storage = createMMKV({ id: 'dropsieve' })
-const SEEN_MINTS_KEY = 'dropsieve:seen-mints'
-const WATCHED_MINTS_KEY = 'dropsieve:watched-mints'
-
 const SCAN_STAGES = [
   'Reading wallet balances from CoinGecko…',
   'Checking 24h prices and pool liquidity above $10K…',
   'Sorting real, pending, spam, and dead accounts…',
 ] as const
-
-function loadMintSet(key: string): Set<string> {
-  try {
-    return new Set(JSON.parse(storage.getString(key) ?? '[]') as string[])
-  } catch {
-    return new Set()
-  }
-}
-
-function saveMintSet(key: string, mints: Set<string>): void {
-  storage.set(key, JSON.stringify([...mints]))
-}
 
 type Mode = 'live' | 'demo'
 
@@ -187,15 +173,7 @@ export function DropSieveFeature() {
   const proxyUrl = getProxyBaseUrl()
 
   useEffect(() => {
-    defineBackgroundTask(
-      async () => {
-        const c = CoinGeckoClient.fromEnv()
-        return account && c ? { client: c, address: account.address } : null
-      },
-      async () => loadMintSet(SEEN_MINTS_KEY),
-      async (mints) => saveMintSet(SEEN_MINTS_KEY, mints),
-      async () => loadMintSet(WATCHED_MINTS_KEY),
-    )
+    saveWalletAddress(account?.address ?? null)
   }, [account])
 
   useEffect(() => {

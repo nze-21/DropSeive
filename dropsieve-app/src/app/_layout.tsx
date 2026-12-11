@@ -1,4 +1,5 @@
 import '../global.css'
+import '@/lib/notifications/register-task'
 
 import { Stack } from 'expo-router/stack'
 import { AppProviders } from '@/features/core/data-access/app-providers'

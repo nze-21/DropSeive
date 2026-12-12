@@ -9,6 +9,12 @@ Built for the Long Tail hackathon, Seeker Mobile Apps track (CoinGecko API x
 Superteam Earn). Submissions close Dec 15, 2026, 23:59 UTC. Results Dec 22,
 2026.
 
+## Download APK
+
+- **GitHub Release (`v1.0.0`)**: https://github.com/nze-21/DropSieve/releases/tag/v1.0.0
+- **Direct Standalone Android APK (EAS `preview`)**: https://expo.dev/artifacts/eas/CWZio-IIDMDb4kkRWrPwHbnSV3Pghuw2Gd8qC2G_w2g.apk
+- **Live Proxy**: https://dropsieve-proxy.onrender.com (`/api/health`)
+
 ## Screenshots (Android — Live Mainnet Wallet)
 
 | Phantom MWA Connect | Live Mainnet Scan | Scrollable Spam Filter + 24h % |
@@ -159,12 +165,15 @@ server/src/
   rate-limit.ts   per-IP limit for the proxy
 ```
 
-## What was not verified here
+## Verification Status
 
-No Android device, emulator, or Java install was available in the build
-environment, so no APK was built here and the app was not run on a phone.
-Typecheck, lint, unit tests, the proxy server, and `expo prebuild` were
-verified. The swap and close-account paths are implemented against the
-wallet adapter and tested at unit level (transaction decode round-trip),
-but they were not run end to end on a device. Nonso needs to run the demo
-flow in `DEMO.md` on his phone before recording the video. See `SUBMIT.md`.
+- **Verified**: `dropsieve-app` 47/47 unit tests (8 files), TypeScript clean,
+  ESLint clean; `server` 5/5 unit tests, TypeScript clean, build clean; live
+  Render proxy (`https://dropsieve-proxy.onrender.com`) verified against
+  CoinGecko Pro API; Android standalone `preview` APK built on EAS (`20fd9a03`);
+  live Phantom MWA connect, Mainnet scan, Pending/Spam classification, and
+  alerts verified on an Android device (see screenshots above).
+- **Not verified end-to-end on Mainnet**: Live Jupiter swap execution and live
+  SPL Token close-account execution are unit-tested (decode round-trip,
+  on-chain ATA lookup, and 10-account batch chunking) and demo-verified, but no
+  live mainnet swap or close transaction was broadcast during testing.

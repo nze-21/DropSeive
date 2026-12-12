@@ -1,179 +1,141 @@
 # DropSieve
 
-Seeker wallets collect random tokens. Most are spam. DropSieve watches the
-wallet in the background and only notifies the user when a token that arrived
-is liquid and worth something. The user can then sweep it into SOL, USDC, or
-SKR, or close dead token accounts to reclaim rent.
+Seeker wallets collect random tokens. Most are spam. DropSieve watches your
+Solana wallet in the background and only notifies you when an incoming token is
+liquid and worth something. From there you can sweep real drops into SOL, USDC,
+or SKR, or close empty token accounts to reclaim about 0.002 SOL of rent each.
 
 Built for the Long Tail hackathon, Seeker Mobile Apps track (CoinGecko API x
-Superteam Earn). Submissions close Dec 15, 2026, 23:59 UTC. Results Dec 22,
-2026.
+Superteam Earn).
 
-## Download APK
+## Download & Demo
 
-- **GitHub Release (`v1.0.0`)**: https://github.com/nze-21/DropSieve/releases/tag/v1.0.0
-- **Direct Standalone Android APK (EAS `preview`)**: https://expo.dev/artifacts/eas/CWZio-IIDMDb4kkRWrPwHbnSV3Pghuw2Gd8qC2G_w2g.apk
+- **GitHub Release (`v1.0.0` APK)**: https://github.com/nze-21/DropSieve/releases/tag/v1.0.0
+- **Direct Standalone Android APK**: https://expo.dev/artifacts/eas/CWZio-IIDMDb4kkRWrPwHbnSV3Pghuw2Gd8qC2G_w2g.apk
 - **Live Proxy**: https://dropsieve-proxy.onrender.com (`/api/health`)
+- **Demo Video**: Link added upon upload (walkthrough script in [DEMO.md](DEMO.md))
 
 ## Screenshots (Android — Live Mainnet Wallet)
 
-| Phantom MWA Connect | Live Mainnet Scan | Scrollable Spam Filter + 24h % |
+| Phantom MWA Connect | Live Mainnet Scan | Scrollable Spam Filter & 24h % |
 | --- | --- | --- |
 | ![MWA Connect](docs/screenshots/mwa-phantom-connect.jpg) | ![Live Scan](docs/screenshots/live-scan-home.jpg) | ![Spam Scroll](docs/screenshots/live-spam-scroll.jpg) |
 
-## The rule
+## How the Sieve Works
 
-A holding is real only when both hold:
+Every holding is placed into one of four groups:
 
-- USD value above $5
-- Pool liquidity above $10,000
+- **Real** — USD value above `$5` AND pool liquidity above `$10,000`. Shows unit
+  price, CoinGecko 24h % change (`—` when absent), 24h trend chart, single
+  **Sweep**, and batch **Sweep all real**.
+- **Pending** — No price and no liquidity in CoinGecko yet (*"No market yet —
+  cannot verify value or liquidity"*), or moved here via **Watch for launch**.
+  Pending never sends a notification and cannot be swept or closed. The
+  15-minute background check re-evaluates Pending holdings; if one later passes
+  `$5` value and `$10,000` liquidity, it flips to **Real** and alerts you.
+- **Spam** — Below `$5` value or `$10,000` liquidity. Stays muted and never
+  sends a notification.
+- **Dead** — Zero-balance SPL token account. Can be closed individually or via
+  batch **Close all dead** (packed up to 10 close instructions per transaction)
+  with total reclaimable rent shown (~0.002 SOL per account).
 
-Holdings with no price and no liquidity in CoinGecko are placed in **Pending**
-("No market yet — cannot verify value or liquidity"). Users can also tap
-"Watch for launch" on a holding to move it into Pending. Pending holdings
-never send a notification and cannot be swept or closed. The 15-minute
-background check re-evaluates Pending holdings; if one later passes $5 value
-and $10,000 liquidity, it flips to **Real** and notifies the user.
+Switch to **Activity & PnL** for realized/unrealized PnL (`—` when absent),
+recent transfers, and DEX trades. **Demo wallet** mode uses clearly labelled
+seeded data so judges can test every screen, notification toast, and simulated
+sweep/close without real funds.
 
-Everything else is spam and never sends a notification. An empty account is
-dead and can be closed. Closing one empty token account returns about
-0.002 SOL of rent.
+## How CoinGecko API is Used
 
-The rule lives in `dropsieve-app/src/lib/sieve/sieve.ts` and is covered by
-tests in `sieve.test.ts`. The thresholds are in `src/lib/config.ts`.
+Data by CoinGecko. The Android app never calls CoinGecko directly and never
+holds an API key. All requests go through the Node/Express proxy in `server/`
+(deployed on Render at `https://dropsieve-proxy.onrender.com`), which injects
+`x-cg-pro-api-key` server-side from `server/.env` (gitignored) or Render
+environment variables. Zero keys exist in the app, repo, or APK.
 
-## What is in this zip
+The proxy calls four CoinGecko Onchain Wallet endpoints (Analyst plan or above),
+cached for 30 seconds and rate-limited per IP:
 
-- `dropsieve-app/` — Expo app (SDK 58), React Native, TypeScript. Scaffolded
-  from the official Solana Mobile template with
-  `npx solana-mobile@latest create dropsieve-app -t expo-kit-wallet`.
-- `server/` — Node proxy. Holds the CoinGecko API key server-side. The app
-  never sees the key.
-- `DEMO.md` — the exact demo flow for a judge.
-- `SUBMIT.md` — what is ready and what Nonso still has to do.
-
-## How it works
-
-1. The app connects a wallet through Mobile Wallet Adapter (template flow,
-   kept as-is).
-2. The app asks the proxy for the wallet's balances, transfers, trades, and
-   PnL. The proxy adds the CoinGecko key and forwards the call to
-   CoinGecko. The app never calls CoinGecko directly and never holds a key.
-3. The sieve classifies each holding as real, pending, spam, or dead.
-4. A background check runs every 15 minutes. It re-evaluates Pending holdings
-   and only notifies for a new real holding (including a Pending holding that
-   flips to Real). Pending and spam never ping the user.
-5. From a real holding, the user can get a Jupiter quote through the proxy
-   and sign the swap in their wallet. From a dead holding, the user can sign
-   a close-account transaction in their wallet. Both need the wallet to
-   approve. Nothing is sent without that approval.
-
-## CoinGecko API use
-
-Data by CoinGecko. The proxy calls these endpoints, all on the Analyst plan
-or above:
-
-- `GET /onchain/wallets/{address}/balances` — holdings, USD value, and
-  liquidity per holding
+- `GET /onchain/wallets/{address}/balances?networks=solana` — token balances,
+  USD value, unit price, 24h % change, and pool liquidity
 - `GET /onchain/networks/solana/wallets/{address}/transfers` — inbound and
-  outbound token moves
-- `GET /onchain/networks/solana/wallets/{address}/trades` — swap history
-- `GET /onchain/wallets/{address}/pnl` — realized and unrealized PnL
+  outbound token transfers for the Activity feed
+- `GET /onchain/networks/solana/wallets/{address}/trades` — DEX swap history
+- `GET /onchain/wallets/{address}/pnl?networks=solana` — realized and
+  unrealized wallet PnL
 
-"Data by CoinGecko" is shown on the home screen, on each holding card, and
-in the detail view, wherever CoinGecko data is shown.
+"Data by CoinGecko" is displayed on the landing screen, portfolio footer, every
+holding row, the detail sheet, and the Activity & PnL view.
 
-## Solana Mobile use
+## How Solana Mobile is Used
 
-- Wallet connect, sign, and sign-and-send through Mobile Wallet Adapter,
-  using the template's `@wallet-ui/react-native-kit` flow.
-- Sweep: Jupiter quote and swap, built through the proxy, signed in the
-  wallet, sent to the cluster RPC.
-- Close account: SPL Token program close-account instruction, signed in the
-  wallet, sent to the cluster RPC.
-- No Seeker device is needed to build or demo. Any Android device or
-  emulator with the Fake Wallet works. A Seeker Genesis Token is not
-  required. SKR is offered as a sweep target.
+- **Native Android app**: Built with Expo SDK 58, React Native, and TypeScript
+  from the official Solana Mobile `expo-kit-wallet` template — not a wrapped
+  web app. Defaults to **Solana Mainnet**.
+- **Mobile Wallet Adapter (MWA)**: Connects, signs, and sends transactions via
+  `@wallet-ui/react-native-kit` (Phantom, Solflare, Seeker wallet, or Fake
+  Wallet). Nothing is sent without explicit wallet approval.
+- **Jupiter Sweep**: Fetches quotes and swap transactions through the proxy
+  into SOL, USDC, or SKR, then signs in the connected wallet (single or batch;
+  simulated in Demo mode).
+- **SPL Token Close-Account**: Resolves empty token accounts on-chain when
+  needed and builds single or batched (up to 10/tx) SPL Token close-account
+  instructions to reclaim ~0.002 SOL rent per account (simulated in Demo mode).
+- **15-Minute Background Check**: Registered synchronously at app startup
+  (`src/lib/notifications/register-task.ts`) with `expo-task-manager`,
+  `expo-background-fetch`, and `expo-notifications` so Android can run checks
+  even when the app is closed.
+- **No Seeker device required**: Works on any Android device or emulator.
 
-## Run the app
+## Run Locally (Judge Setup)
 
-```bash
-cd dropsieve-app
-npm install
-npm run dev
-```
-
-This starts a development build. The app needs a development build, not
-Expo Go, because it uses native modules. See `SUBMIT.md` for the APK build.
-
-Demo mode works without a proxy or a wallet. Live mode needs
-`EXPO_PUBLIC_DROPSIEVE_PROXY_URL` set to a deployed proxy. Copy
-`dropsieve-app/.env.example` to `dropsieve-app/.env` and set it.
-
-## Run the proxy
+### 1. Start the proxy (`server/`)
 
 ```bash
 cd server
 cp .env.example .env
-# put the CoinGecko key in .env
+# Add your CoinGecko Analyst API key to COINGECKO_API_KEY in server/.env
 npm install
 npm run dev
 ```
 
-The proxy listens on port 3001 by default. Deploy it anywhere Node runs,
-then point the app at the deployed URL.
+Verify health on `http://localhost:3001/api/health` (`{"ok":true,"coingecko":"key-set"}`).
+For cloud deployment, deploy `server/` using the included `render.yaml`
+blueprint or `server/Dockerfile` and set `COINGECKO_API_KEY` in the host's
+environment variables.
 
-## Checks
-
-From `dropsieve-app/`:
-
-```bash
-npm test        # unit tests
-npm run typecheck
-npm run lint
-```
-
-From `server/`:
+### 2. Run the Android app (`dropsieve-app/`)
 
 ```bash
-npm test
-npm run typecheck
-npm run build
+cd dropsieve-app
+cp .env.example .env
+# Set EXPO_PUBLIC_DROPSIEVE_PROXY_URL=https://dropsieve-proxy.onrender.com (or your proxy URL)
+npm install
+npm run dev
 ```
 
-## Layout
+Demo mode works out of the box without a proxy or wallet. Because DropSieve
+uses native modules (MWA, MMKV, background fetch), run it on the standalone
+Android APK above or a development build rather than Expo Go.
 
+## Automated Checks
+
+```bash
+# App (47/47 unit tests, typecheck, lint)
+cd dropsieve-app && npm test && npm run typecheck && npm run lint
+
+# Proxy server (5/5 unit tests, typecheck, build)
+cd server && npm test && npm run typecheck && npm run build
 ```
+
+## Repo Layout
+
+```text
 dropsieve-app/src/
-  app/            Expo Router screens (home is DropSieve)
-  features/
-    dropsieve/    DropSieve screen and holding card
-    wallet/       template wallet flows, kept as-is
-    cluster/      template cluster/RPC setup, kept as-is
-    tools/        template wallet tools, kept as-is
-  lib/
-    config.ts     thresholds, mints, proxy URL
-    sieve/        classification, parsing, notification drafts
-    coingecko/    proxy client, no key in the app
-    solana/       swap (Jupiter), close-account (SPL Token)
-    demo/         seeded demo holdings, labelled as demo
-    notifications/ background check and local notifications
-server/src/
-  index.ts        Express routes, rate limit, key handling
-  cache.ts        30-second response cache
-  coingecko.ts    URL building and address validation
-  rate-limit.ts   per-IP limit for the proxy
+  app/                 Expo Router stack (DropSieve header + Mainnet pill)
+  features/dropsieve/  Landing, Portfolio hero, bounded category panels, Activity & PnL
+  lib/coingecko/       Proxy-only client (no API key in app)
+  lib/sieve/           Real / Pending / Spam / Dead rules, CoinGecko parser, formatter
+  lib/solana/          Jupiter sweep + single/batched SPL close-account
+  lib/notifications/   Top-level 15-min background fetch + MMKV storage
+server/src/            Express proxy for CoinGecko + Jupiter, 30s cache, rate limit
 ```
-
-## Verification Status
-
-- **Verified**: `dropsieve-app` 47/47 unit tests (8 files), TypeScript clean,
-  ESLint clean; `server` 5/5 unit tests, TypeScript clean, build clean; live
-  Render proxy (`https://dropsieve-proxy.onrender.com`) verified against
-  CoinGecko Pro API; Android standalone `preview` APK built on EAS (`20fd9a03`);
-  live Phantom MWA connect, Mainnet scan, Pending/Spam classification, and
-  alerts verified on an Android device (see screenshots above).
-- **Not verified end-to-end on Mainnet**: Live Jupiter swap execution and live
-  SPL Token close-account execution are unit-tested (decode round-trip,
-  on-chain ATA lookup, and 10-account batch chunking) and demo-verified, but no
-  live mainnet swap or close transaction was broadcast during testing.
